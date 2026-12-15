@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Super F1</title>
+<meta name="claude:search" content="Super F1: gioco di corse di Formula 1 in pixel art visto dall'alto, con monoposto a strati di voxel. Quattro circuiti ispirati a Monza, Monte Carlo, Sakhir e Marina Bay, dieci avversari, semaforo di partenza, campionato a punti, prova a tempo con fantasma e coppa sul podio.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@400;500;600;700&family=Saira+Extra+Condensed:ital,wght@0,600;0,800;0,900&family=Silkscreen&display=swap">
+<link rel="stylesheet" href="css/style.css">
+<!-- PWA -->
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#101217">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<!-- /PWA -->
+</head>
+<body>
+<div id="stage">
+  <canvas id="game"></canvas>
+  <div id="hud" hidden>
+    <div id="h-tl" class="hbox"><div id="h-pos">P1<small>/11</small></div><div id="h-lap"><span class="pix">Giro</span><span id="h-lapn">1/5</span></div><div id="h-wx" hidden title="Pioggia"><svg viewBox="0 0 24 24"><path d="M7 14h10a4 4 0 0 0 .6-8A6 6 0 0 0 6.2 8.2 3 3 0 0 0 7 14z" fill="currentColor"/><path d="M8 17l-1.5 3M12 17l-1.5 3M16 17l-1.5 3" stroke="#7fb2ff" stroke-width="2" stroke-linecap="round"/></svg></div></div>
+    <div id="h-tc" class="hbox"><div id="h-time">0:00.00</div><div id="h-sub"></div><div id="h-delta" hidden></div></div>
+    <div id="h-tr" class="hbox"><div id="h-speed">0</div><div class="pix u"><span id="h-gear">N</span><span id="h-unit">km/h</span></div><b id="h-drs" hidden>DRS</b></div>
+    <button id="h-pause" aria-label="Pausa"><i></i></button>
+    <canvas id="h-map" width="100" height="100"></canvas>
+    <div id="h-corner" hidden></div>
+    <div id="h-lights" hidden><div class="beam"></div><div class="pod"><i></i><i></i><i></i><i></i></div><div class="pod"><i></i><i></i><i></i><i></i></div><div class="pod"><i></i><i></i><i></i><i></i></div><div class="pod"><i></i><i></i><i></i><i></i></div><div class="pod"><i></i><i></i><i></i><i></i></div></div>
+    <div id="h-sim" class="hbox" hidden><div id="h-fuel" class="srow"><svg viewBox="0 0 24 24" class="ico"><path d="M5 3h9v18H5zM7 5v5h5V5zM14 8h2l2 2v8a1.5 1.5 0 0 0 3 0V9l-3-3" fill="none" stroke="currentColor" stroke-width="2"/></svg><div class="sv"><i class="sbar"><i id="f-bar"></i></i><span class="ss" id="f-sub"></span></div><b id="f-txt">100%</b></div><div id="h-tyre" class="srow"><svg viewBox="0 0 24 24" class="ico"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="12" cy="12" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3" stroke="currentColor" stroke-width="2"/></svg><div class="sv"><i class="sbar"><i id="t-bar"></i></i><span class="ss" id="t-sub"></span></div><b id="t-txt">100%</b></div><div id="h-dmg" class="srow" hidden><svg viewBox="0 0 24 24" class="ico"><path d="M14.5 3.5a5 5 0 0 0-5.6 6.7L3 16.1 3.9 20l3.9.9 5.9-5.9a5 5 0 0 0 6.7-5.6l-3 3-3.2-.7-.7-3.2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><div class="sv"><i class="sbar"><i id="d-bar"></i></i><span class="ss" id="d-sub"></span></div><b id="d-txt">100%</b></div></div>
+    <div id="h-pit" class="hbox" hidden></div>
+    <div id="h-pitmsg" hidden></div>
+    <div id="h-count" hidden></div>
+    <div id="h-wrong" hidden>Contromano</div>
+    <div id="radio" class="radio" hidden><div class="rhead"><span class="rdot"></span><span class="pix">Radio box</span><span class="pix rteam" id="r-team"></span></div><div class="rbody"><canvas id="r-face" width="20" height="20"></canvas><div class="rmid"><b id="r-name"></b><span class="pix">Team principal</span><canvas id="r-spec" width="240" height="48"></canvas></div></div><p id="r-text"></p></div>
+    <div id="board" class="board-p" hidden><div class="rhead"><span class="pix">Posizioni · giro <b id="b-lap"></b></span></div><ol id="b-list"></ol></div>
+    <div id="touch" hidden>
+      <button class="tb" id="t-left" aria-label="Sinistra"><svg viewBox="0 0 24 24"><path d="M15 4 6 12l9 8z" fill="currentColor"/></svg></button>
+      <button class="tb" id="t-right" aria-label="Destra"><svg viewBox="0 0 24 24"><path d="M9 4l9 8-9 8z" fill="currentColor"/></svg></button>
+      <button class="tb" id="t-brake" aria-label="Freno"><span>Freno</span></button>
+      <button class="tb" id="t-gas" aria-label="Gas"><span>Gas</span></button>
+      <button class="tb" id="t-drs" aria-label="DRS" hidden><span>DRS</span><i id="t-drs-n"></i></button>
+    </div>
+    <div id="h-box" hidden><div class="bx-row"><span class="chev"><i>›</i><i>›</i><i>›</i></span><b>Box</b></div><div id="bx-m"></div></div>
+  </div>
+  <div id="ui"></div>
+  <div id="loading" hidden><div class="pix ss" id="l-ss"></div><h2 id="l-name"></h2><p id="l-blurb"></p></div>
+  <div id="fx" hidden aria-live="polite"><canvas id="fx-c"></canvas><div id="cup"><div class="rays"></div><canvas id="cup-c" width="72" height="72"></canvas><div id="cup-t"></div><div id="cup-s"></div></div></div>
+  <div id="toast"></div>
+</div>
+<!-- BUILD:SCRIPTS -->
+<script src="src/util.js"></script>
+<script src="src/voxels.js"></script>
+<script src="src/models.js"></script>
+<script src="src/teams.js"></script>
+<script src="src/tracks.js"></script>
+<script src="src/save.js"></script>
+<script src="src/audio.js"></script>
+<script src="src/haptics.js"></script>
+<script src="src/music.js"></script>
+<script src="src/input.js"></script>
+<script src="src/physics.js"></script>
+<script src="src/sim.js"></script>
+<script src="src/weather.js"></script>
+<script src="src/sky.js"></script>
+<script src="src/trackside.js"></script>
+<script src="src/damage.js"></script>
+<script src="src/drs.js"></script>
+<script src="src/game.js"></script>
+<script src="src/quali.js"></script>
+<script src="src/render.js"></script>
+<script src="src/hud.js"></script>
+<script src="src/celebrate.js"></script>
+<script src="src/radio.js"></script>
+<script src="src/net.js"></script>
+<script src="src/ui.js"></script>
+<script src="src/pwa.js"></script>
+<script src="src/main.js"></script>
+<!-- /BUILD:SCRIPTS -->
+</body>
+</html>
