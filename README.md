@@ -19,7 +19,8 @@ Mac) and on phones, and can be installed as an app.
 - Weather that changes during the race (rain, showers that stop), sunset and night races.
 - Optional fuel, tyre wear and car damage, with pit stops; DRS on the straights.
 - Team radio with a speaking team principal, celebrations on the podium.
-- A living circuit: marshals, photographers, car parks, ponds, flocks of birds and the TV helicopter.
+- A living circuit: marshals, photographers, car parks, ponds, flags and confetti on the grandstands,
+  birds, seagulls and butterflies, the TV helicopter, an advertising blimp and aerobatic jets.
 - Local network multiplayer for up to 11 drivers (free places go to the AI).
 - Keyboard, gamepad and touch controls.
 - Three languages: Italian, Portuguese (Brazil), English (Options → Gameplay → Language).

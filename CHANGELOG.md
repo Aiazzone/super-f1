@@ -4,6 +4,33 @@ Every change to the game must be recorded here, newest first.
 Since 2026-12-14 (part 4) the code lives in `index.html`, `css/` and `src/`; `sF1.html` is generated
 by `tools/build.py`. See `README.md`.
 
+## 2026-12-15 (part 7)
+
+### New invented sponsors with pixel logos
+- Six new sponsors on billboards, run-off logos and bridges, each with a small pixel logo before
+  the name: KRONOX (watches, a clock), SAETTA (energy drink, a lightning bolt), NOBIL OIL (fuel,
+  a drop), GRIPPA (tyres, a tyre), ALBATRO AIR (airline, a plane), CAFFE LAMPO (coffee, a cup).
+  All invented: on purpose none imitates a real brand, to stay clear of trademarks.
+- The pixel font now has the whole alphabet (C, D, H, J, K, Q, W, Y, Z were missing).
+
+### More extra animations (Options → Graphics → Extra animations)
+- Advertising blimp with one of the new sponsors, crossing the sky slowly with its big shadow;
+  a blinking light at night.
+- Aerobatic jets: five in a V with green, white and red smoke over the grid during the start
+  lights, and again when you finish the race.
+- When the leader passes a grandstand: a burst of confetti and coloured smoke in the leader's
+  team colours (once every 25 s per grandstand).
+- Flags in team colours waving on the grandstand roofs, all blowing the same way (the wind of
+  the race).
+- Seagulls (white, gliding) instead of small birds at Monte Riva; butterflies over the grass at
+  the Autodromo del Parco (not at night or in the rain).
+- Cars that leave the track throw up grass and leaves (Parco), clouds of sand (Dune Bay) and
+  small stones on the gravel.
+
+### Chequered flag man smaller
+- He was drawn at twice the size and looked too big: now 1.4 times, just a bit bigger than the
+  marshals.
+
 ## 2026-12-15 (part 6)
 
 ### Grandstands no longer "turn" in the corners

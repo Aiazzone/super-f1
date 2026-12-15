@@ -268,7 +268,7 @@ function paintTrack(tr) {
     }
     for (const d of t.decals || []) {
       g.save(); g.translate(d.x, d.y); g.rotate(d.ang); g.globalAlpha = th.night ? .7 : .88;
-      const w = Math.round(d.w), sc = d.br[0].length * 8 - 2 <= w - 4 ? 2 : 1;
+      const w = Math.round(d.w), sc = brandW(d.br, 2) <= w - 4 ? 2 : 1;
       g.drawImage(billImage(d.br, w, d.h, sc), -w / 2, -d.h / 2); g.restore();
     }
     t.decals = null; t.ponds = null;

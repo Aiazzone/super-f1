@@ -129,6 +129,7 @@ function step(dt) {
     if (running) { if (!c.remote) lapLogic(c, tr); if (!c.fin) { const i = c.idx; if (c.lap > g.passLap[i]) { g.passLap[i] = c.lap; g.passT[i] = g.t; } } }
     const sp = Math.hypot(c.vx, c.vy);
     if (c.surf >= 2 && sp > 50 && Math.random() < .5) dust(c, css(g.wet ? 0x6b6a58 : tr.theme.dust));
+    if (c.surf >= 2 && sp > 50) ambKick(c, g, sp);
     if (g.wet && sp > 70 && !c.inPit && Math.random() < g.wet * .2 * Math.min(1, sp / 200)) spray(c);
     if (c.slide > 30 || (c.brk > .5 && c.vf > 200)) skid(c, tr, Math.min(.25, (c.slide || 40) / 300));
     if (!c.player && !c.remote && !c.pit && running && g.phase === 'run') { if (sp < 12) { c.stuck += dt; if (c.stuck > 2.5) { const i = c.idx; c.x = tr.x[i] + tr.nx[i] * tr.line[i]; c.y = tr.y[i] + tr.ny[i] * tr.line[i]; c.ang = tr.a[i]; c.vx = Math.cos(c.ang) * 40; c.vy = Math.sin(c.ang) * 40; c.stuck = 0; } } else c.stuck = 0; }

@@ -44,7 +44,7 @@ function drawPerson(ctx, e) {
   const R = (px, py, w, h, col) => { ctx.fillStyle = col; ctx.fillRect(px, py, w, h); };
   R(x - 2, y, 5, 1, 'rgba(0,0,0,.25)');                                    // shadow at the feet
   R(x - 1, y - 3, 1, 3, '#24242b'); R(x + 1, y - 3, 1, 3, '#24242b');      // legs
-  if (p.kind === 'chequer') { ctx.save(); ctx.translate(x, y); ctx.scale(2, 2); drawChequer(ctx, 0, 0, f, T); ctx.restore(); return; }   // twice the size: he must be seen
+  if (p.kind === 'chequer') { ctx.save(); ctx.translate(x, y); ctx.scale(1.4, 1.4); drawChequer(ctx, 0, 0, f, T); ctx.restore(); return; }   // a bit bigger than the marshals: he must be seen
   if (p.kind === 'marshal') {
     // orange overalls with a reflective band, a flag in the hand towards the track (waved now and then)
     R(x - 1, y - 4, 1, 4, '#24242b'); R(x + 1, y - 4, 1, 4, '#24242b');

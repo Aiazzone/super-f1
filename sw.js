@@ -2,7 +2,7 @@
 // Strategy: answer from the cache at once, refresh the cache in the background
 // (stale-while-revalidate), so a new version is picked up at the next launch.
 // The LAN server (/ws) is never cached.
-const CACHE = 'superf1-22df304f03';
+const CACHE = 'superf1-5dd38b61c3';
 const SHELL = ['./', './index.html', './css/style.css', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png',
   './src/util.js', './src/i18n.js', './src/lang/it.js', './src/lang/pt.js', './src/lang/en.js', './src/voxels.js', './src/models.js', './src/teams.js', './src/tracks.js', './src/save.js',

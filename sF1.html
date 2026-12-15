@@ -1928,17 +1928,30 @@ function bridgeVox(S) {
   return v;
 }
 // invented sponsors (no real brands): name, background, letters
-const BRANDS = [['SUPER F1', 0xe8202a, 0xf5f1e6], ['TURBOLA', 0x2456c9, 0xffd23f], ['PNEUMA', 0x1b1b20, 0xf2c230], ['VELOX', 0xf28a1f, 0x1b1b20], ['GOMMA', 0x1ba39c, 0xf5f1e6], ['VOLTA', 0x7a3fd0, 0xf5f1e6], ['BLU MARE', 0x1d4f9a, 0xf5f1e6], ['GRAN PREMIO', 0x1e6b45, 0xf5f1e6]];
-const FONT3 = { A: '010101111101101', B: '110101110101110', E: '111100110100111', F: '111100110100100', G: '111100101101111', I: '111010010010111', L: '100100100100111', M: '111111101101101', N: '101111111101101', O: '111101101101111', P: '111101111100100', R: '110101110101101', S: '111100111001111', T: '111010010010010', U: '101101101101111', V: '101101101101010', X: '101101010101101', '1': '010110010010111', ' ': '000000000000000' };
+const BRANDS = [['SUPER F1', 0xe8202a, 0xf5f1e6], ['TURBOLA', 0x2456c9, 0xffd23f], ['PNEUMA', 0x1b1b20, 0xf2c230], ['VELOX', 0xf28a1f, 0x1b1b20], ['GOMMA', 0x1ba39c, 0xf5f1e6], ['VOLTA', 0x7a3fd0, 0xf5f1e6], ['BLU MARE', 0x1d4f9a, 0xf5f1e6], ['GRAN PREMIO', 0x1e6b45, 0xf5f1e6],
+  // invented sponsors, each with a small pixel logo before the name (see LOGOS): none imitates a real brand
+  ['KRONOX', 0x14213d, 0xe8d9a8, 'clock', 0xd9372e], ['SAETTA', 0xf2c230, 0x1b1b20, 'bolt'], ['NOBIL OIL', 0x1e6b45, 0xf6c62c, 'drop'],
+  ['GRIPPA', 0x1b1b20, 0xf5f1e6, 'tyre', 0xf2c230], ['ALBATRO AIR', 0x2a8fd6, 0xf5f1e6, 'plane'], ['CAFFE LAMPO', 0x5a3424, 0xf0e2c8, 'cup']];
+// 5-row pixel logos: 1 = text colour, 2 = accent colour (5th element of the brand)
+const LOGOS = {
+  clock: ['01110', '10201', '10221', '10001', '01110'], bolt: ['0011', '0110', '1111', '0110', '1100'],
+  drop: ['00100', '01110', '11111', '11111', '01110'], tyre: ['01110', '12221', '12021', '12221', '01110'],
+  plane: ['00100', '00100', '11111', '00100', '01110'], cup: ['10100', '01010', '11110', '11101', '11100'],
+};
+// width in pixels of one "logo + name" at scale sc
+function brandW(br, sc) { const L = br[3] && LOGOS[br[3]]; return br[0].length * 4 * sc - sc + (L ? (L[0].length + 2) * sc : 0); }
+const FONT3 = { A: '010101111101101', B: '110101110101110', E: '111100110100111', F: '111100110100100', G: '111100101101111', I: '111010010010111', L: '100100100100111', M: '111111101101101', N: '101111111101101', O: '111101101101111', P: '111101111100100', R: '110101110101101', S: '111100111001111', T: '111010010010010', U: '101101101101111', V: '101101101101010', X: '101101010101101', '1': '010110010010111', ' ': '000000000000000', C: '111100100100111', D: '110101101101110', H: '101101111101101', J: '001001001101111', K: '101101110101101', Q: '111101101111001', W: '101101111111101', Y: '101101010010010', Z: '111001010100111' };
 // Sponsor panel as a flat picture with a pixel font. Vertical faces of stacked voxels are
 // only 1 px per layer on screen, too thin for lettering, so panels over the track are drawn
 // as billboards facing the camera (see drawBill).
 function billImage(br, W, H, sc) {
   const c = makeCanvas(W, H), g = c.getContext('2d'); g.fillStyle = css(br[1]); g.fillRect(0, 0, W, H);
-  const tw = br[0].length * 4 * sc - sc, gap = 14 * sc, n = Math.max(1, Math.floor((W + gap) / (tw + gap)));
+  const tw = brandW(br, sc), gap = 14 * sc, logo = br[3] && LOGOS[br[3]], n = Math.max(1, Math.floor((W + gap) / (tw + gap)));
   let x0 = Math.round((W - (n * tw + (n - 1) * gap)) / 2); const y0 = Math.round((H - 5 * sc) / 2);
   g.fillStyle = css(br[2]);
-  for (let k = 0; k < n; k++) { let x = x0 + k * (tw + gap); for (const ch of br[0]) { const gl = FONT3[ch] || FONT3[' ']; for (let r = 0; r < 5; r++) for (let q = 0; q < 3; q++) if (gl[r * 3 + q] === '1') g.fillRect(x + q * sc, y0 + r * sc, sc, sc); x += 4 * sc; } }
+  for (let k = 0; k < n; k++) { let x = x0 + k * (tw + gap);
+    if (logo) { for (let r = 0; r < 5; r++) for (let q = 0; q < logo[r].length; q++) { const v = logo[r][q]; if (v === '0') continue; g.fillStyle = css(v === '2' && br[4] != null ? br[4] : br[2]); g.fillRect(x + q * sc, y0 + r * sc, sc, sc); } g.fillStyle = css(br[2]); x += (logo[0].length + 2) * sc; }
+    for (const ch of br[0]) { const gl = FONT3[ch] || FONT3[' ']; for (let r = 0; r < 5; r++) for (let q = 0; q < 3; q++) if (gl[r * 3 + q] === '1') g.fillRect(x + q * sc, y0 + r * sc, sc, sc); x += 4 * sc; } }
   return c;
 }
 // red start lights on the gantry over the grid (the lamps of gantryVox)
@@ -2309,7 +2322,7 @@ function paintTrack(tr) {
     }
     for (const d of t.decals || []) {
       g.save(); g.translate(d.x, d.y); g.rotate(d.ang); g.globalAlpha = th.night ? .7 : .88;
-      const w = Math.round(d.w), sc = d.br[0].length * 8 - 2 <= w - 4 ? 2 : 1;
+      const w = Math.round(d.w), sc = brandW(d.br, 2) <= w - 4 ? 2 : 1;
       g.drawImage(billImage(d.br, w, d.h, sc), -w / 2, -d.h / 2); g.restore();
     }
     t.decals = null; t.ponds = null;
@@ -3490,7 +3503,7 @@ function drawPerson(ctx, e) {
   const R = (px, py, w, h, col) => { ctx.fillStyle = col; ctx.fillRect(px, py, w, h); };
   R(x - 2, y, 5, 1, 'rgba(0,0,0,.25)');                                    // shadow at the feet
   R(x - 1, y - 3, 1, 3, '#24242b'); R(x + 1, y - 3, 1, 3, '#24242b');      // legs
-  if (p.kind === 'chequer') { ctx.save(); ctx.translate(x, y); ctx.scale(2, 2); drawChequer(ctx, 0, 0, f, T); ctx.restore(); return; }   // twice the size: he must be seen
+  if (p.kind === 'chequer') { ctx.save(); ctx.translate(x, y); ctx.scale(1.4, 1.4); drawChequer(ctx, 0, 0, f, T); ctx.restore(); return; }   // a bit bigger than the marshals: he must be seen
   if (p.kind === 'marshal') {
     // orange overalls with a reflective band, a flag in the hand towards the track (waved now and then)
     R(x - 1, y - 4, 1, 4, '#24242b'); R(x + 1, y - 4, 1, 4, '#24242b');
@@ -3796,23 +3809,33 @@ function drsWhoosh() {
 //  - birds: now and then a flock (in a V or loose) or two or three birds cross the screen high
 //    above the circuit, with their shadow on the ground; none at night, fewer in the rain;
 //  - the TV helicopter: it hovers near the left edge of the screen, away from the racing line,
-//    turned towards the player's car, then flies off for a while and comes back.
-const AMB = { birds: [], next: 4, heli: null, heliT: 6 };
-function ambReset() { AMB.birds = []; AMB.next = 3 + Math.random() * 4; AMB.heli = null; AMB.heliT = 5 + Math.random() * 6; }
+//    turned towards the player's car, then flies off for a while and comes back;
+//  - seagulls instead of small birds at the seaside circuit, butterflies over the grass of the park;
+//  - an advertising blimp that crosses the sky slowly, with its big shadow on the ground;
+//  - aerobatic jets with coloured smoke trails over the grid at the start and when you finish;
+//  - confetti and coloured smoke from the grandstands when the leader goes by;
+//  - flags waving in the wind on the grandstand roofs;
+//  - grass, leaves, sand and small stones thrown up by cars that leave the track.
+const AMB = { birds: [], next: 4, heli: null, heliT: 6, blimp: null, blimpT: 25, jets: [], jetStart: false, jetEnd: false,
+  conf: [], smoke: [], flies: [], deb: [], wind: 0, t: 0 };
+function ambReset() {
+  Object.assign(AMB, { birds: [], next: 3 + Math.random() * 4, heli: null, heliT: 5 + Math.random() * 6, blimp: null, blimpT: 20 + Math.random() * 25,
+    jets: [], jetStart: false, jetEnd: false, conf: [], smoke: [], flies: [], deb: [], wind: Math.random() * TAU, t: 0 });
+}
 
 // ---- birds: world coordinates, height above the ground in pixels ----
 function ambSpawnFlock(g, cam, R) {
   const a = Math.random() * TAU, x0 = cam.x + Math.cos(a) * R, y0 = cam.y + Math.sin(a) * R;
   const dir = a + Math.PI + (Math.random() - .5) * 1.1, sp = 42 + Math.random() * 26, h = 55 + Math.random() * 45;
   const vx = Math.cos(dir) * sp, vy = Math.sin(dir) * sp, flock = Math.random() < .55;
-  const n = flock ? 5 + Math.floor(Math.random() * 8) : 2 + Math.floor(Math.random() * 2);
-  const vshape = flock && Math.random() < .6, bx = -Math.cos(dir), by = -Math.sin(dir), px = -by, py = bx;
+  const n = g.tr.def.id === 'riva' ? 2 + Math.floor(Math.random() * 3) : flock ? 5 + Math.floor(Math.random() * 8) : 2 + Math.floor(Math.random() * 2);
+  const gull = g.tr.def.id === 'riva', vshape = !gull && flock && Math.random() < .6, bx = -Math.cos(dir), by = -Math.sin(dir), px = -by, py = bx;
   for (let k = 0; k < n; k++) {
     let u, v;   // u: behind the leader, v: to the side
     if (vshape) { const r = Math.ceil(k / 2), side = k % 2 ? 1 : -1; u = r * 9; v = side * r * 8; }
     else { u = Math.random() * (flock ? 46 : 22); v = (Math.random() - .5) * (flock ? 46 : 20); }
     AMB.birds.push({ x: x0 + bx * u + px * v, y: y0 + by * u + py * v, h: h + (Math.random() - .5) * 8, vx, vy,
-      ph: Math.random() * TAU, fr: 7 + Math.random() * 3, glide: 0, col: Math.random() < .5 ? '#1c1d24' : '#2b2c35' });
+      ph: Math.random() * TAU, fr: gull ? 4 : 7 + Math.random() * 3, glide: 0, gull, col: gull ? '#f4f4ee' : Math.random() < .5 ? '#1c1d24' : '#2b2c35' });
   }
 }
 function ambStepBirds(dt, g, cam, R) {
@@ -3824,7 +3847,7 @@ function ambStepBirds(dt, g, cam, R) {
   }
   for (const b of AMB.birds) {
     b.x += b.vx * dt; b.y += b.vy * dt; b.ph += dt * b.fr;
-    if (b.glide > 0) b.glide -= dt; else if (Math.random() < dt * .25) b.glide = .6 + Math.random();   // flap, glide, flap
+    if (b.glide > 0) b.glide -= dt; else if (Math.random() < dt * (b.gull ? .6 : .25)) b.glide = b.gull ? 1.5 + Math.random() * 2 : .6 + Math.random();   // flap, glide, flap
   }
   AMB.birds = AMB.birds.filter(b => Math.hypot(b.x - cam.x, b.y - cam.y) < R + 120);
 }
@@ -3841,6 +3864,10 @@ function ambDrawBirds(ctx, g, proj) {
     if (x < -8 || x > VW + 8 || y < -8 || y > VH + 8) continue;
     const up = b.glide > 0 ? 0 : Math.sin(b.ph) > 0 ? 1 : -1;   // wings up, level, down
     ctx.fillStyle = b.col;
+    if (b.gull) {   // seagull: white, wider wings with dark tips
+      ctx.fillRect(x - 1, y, 3, 1); ctx.fillRect(x - 4, y - up, 3, 1); ctx.fillRect(x + 2, y - up, 3, 1);
+      ctx.fillStyle = '#3a3c44'; ctx.fillRect(x - 5, y - up * 2, 1, 1); ctx.fillRect(x + 5, y - up * 2, 1, 1); continue;
+    }
     ctx.fillRect(x, y, 1, 1);                                     // body
     ctx.fillRect(x - 2, y - up, 2, 1); ctx.fillRect(x + 1, y - up, 2, 1);   // wings
     if (up) { ctx.fillRect(x - 3, y - up * 2, 1, 1); ctx.fillRect(x + 3, y - up * 2, 1, 1); }
@@ -3895,12 +3922,182 @@ function ambDrawHeli(ctx, g) {
   ctx.restore();
 }
 
+// ---- advertising blimp: world coordinates, 150 px up ----
+function ambStepBlimp(dt, g, cam, R) {
+  if (!AMB.blimp) {
+    AMB.blimpT -= dt; if (AMB.blimpT > 0) return;
+    const a = Math.random() * TAU, dir = a + Math.PI + (Math.random() - .5) * .8, br = BRANDS[8 + Math.floor(Math.random() * (BRANDS.length - 8))];
+    AMB.blimp = { x: cam.x + Math.cos(a) * (R + 90), y: cam.y + Math.sin(a) * (R + 90), vx: Math.cos(dir) * 17, vy: Math.sin(dir) * 17, h: 150, img: billImage(br, 30, 7, 1), fin: br[1] };
+  }
+  const B = AMB.blimp; B.x += B.vx * dt; B.y += B.vy * dt;
+  if (Math.hypot(B.x - cam.x, B.y - cam.y) > R + 260) { AMB.blimp = null; AMB.blimpT = 60 + Math.random() * 50; }
+}
+function ambDrawBlimp(ctx, g, proj) {
+  const B = AMB.blimp; if (!B) return;
+  const p = proj(B.x, B.y), q = proj(B.x + B.vx, B.y + B.vy), a = Math.atan2(q[1] - p[1], q[0] - p[0]), night = g.tr.theme.night;
+  if (!night) { ctx.save(); ctx.translate(p[0] + B.h * SH_DX, p[1] + B.h * SH_DY); ctx.rotate(a); ctx.scale(1.5, 1.5); ctx.globalAlpha = .13; ctx.fillStyle = '#000'; ctx.beginPath(); ctx.ellipse(0, 0, 25, 8, 0, 0, TAU); ctx.fill(); ctx.fillRect(-29, -9, 6, 18); ctx.restore(); }
+  const x = Math.round(p[0]), y = Math.round(p[1] - B.h);
+  if (x < -60 || x > VW + 60 || y < -40 || y > VH + 40) return;
+  ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.scale(1.5, 1.5);
+  ctx.fillStyle = css(B.fin); ctx.fillRect(-29, -10, 7, 3); ctx.fillRect(-29, 7, 7, 3); ctx.fillRect(-30, -2, 8, 4);   // tail fins
+  ctx.fillStyle = '#c9ccd4'; ctx.beginPath(); ctx.ellipse(0, 0, 25, 8, 0, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#eef0f4'; ctx.beginPath(); ctx.ellipse(1, -2, 22, 5, 0, 0, TAU); ctx.fill();
+  ctx.drawImage(B.img, -15, -3);
+  ctx.fillStyle = '#4a4d56'; ctx.fillRect(-3, 7, 7, 2);   // gondola
+  if (night) { ctx.fillStyle = (AMB.t % 1) < .2 ? '#ff4040' : '#552020'; ctx.fillRect(24, 0, 1, 1); }
+  ctx.restore();
+}
+
+// ---- aerobatic jets: a V of five with coloured smoke trails left in the sky ----
+const JET_COL = ['#2fa84f', '#f5f1e6', '#e8202a', '#f5f1e6', '#2fa84f'];
+function ambJets(g, cam, R) {
+  const a = (g.focus || g.cars[0]).ang + Math.PI / 2 * (Math.random() < .5 ? 1 : -1) + (Math.random() - .5) * .6;
+  const dx = Math.cos(a), dy = Math.sin(a), px = -dy, py = dx, x0 = cam.x - dx * (R + 60), y0 = cam.y - dy * (R + 60);
+  for (let k = 0; k < 5; k++) {
+    const r = Math.abs(k - 2), side = k < 2 ? -1 : 1;
+    AMB.jets.push({ x: x0 - dx * r * 16 + px * side * r * 14, y: y0 - dy * r * 16 + py * side * r * 14, vx: dx * 240, vy: dy * 240, h: 120, col: JET_COL[k], trail: [], tt: 0 });
+  }
+}
+function ambStepJets(dt, g, cam, R) {
+  if (!g.demo && g.mode !== 'tt' && g.mode !== 'quali') {
+    if (!AMB.jetStart && g.phase === 'lights' && g.lt > .8) { AMB.jetStart = true; ambJets(g, cam, R); }
+    if (!AMB.jetEnd && g.player && g.player.fin) { AMB.jetEnd = true; ambJets(g, cam, R); }
+  }
+  for (const j of AMB.jets) {
+    if (!j.gone) { j.x += j.vx * dt; j.y += j.vy * dt; j.tt += dt; if (j.tt > .04) { j.tt = 0; j.trail.push({ x: j.x, y: j.y, age: 0 }); } }
+    for (const q of j.trail) q.age += dt;
+    j.trail = j.trail.filter(q => q.age < 3.2);
+    if (!j.gone && Math.hypot(j.x - cam.x, j.y - cam.y) > R + 260) j.gone = true;
+  }
+  AMB.jets = AMB.jets.filter(j => !j.gone || j.trail.length);
+}
+function ambDrawJets(ctx) {
+  for (const j of AMB.jets) {   // smoke: puffs that grow and fade
+    ctx.fillStyle = j.col;
+    for (const q of j.trail) { const p = AMB.proj(q.x, q.y), r = 2 + q.age * 3; ctx.globalAlpha = Math.max(0, .75 * (1 - q.age / 3.2)); ctx.fillRect(Math.round(p[0] - r), Math.round(p[1] - j.h - r), Math.round(r * 2), Math.round(r * 2)); }
+  }
+  ctx.globalAlpha = 1;
+  for (const j of AMB.jets) {
+    if (j.gone) continue;
+    const p = AMB.proj(j.x, j.y), q = AMB.proj(j.x + j.vx, j.y + j.vy), a = Math.atan2(q[1] - p[1], q[0] - p[0]);
+    ctx.save(); ctx.translate(Math.round(p[0]), Math.round(p[1] - j.h)); ctx.rotate(a);
+    ctx.scale(1.4, 1.4); ctx.fillStyle = '#2456c9'; ctx.fillRect(-5, -1, 10, 2); ctx.fillRect(-1, -5, 3, 10); ctx.fillRect(-5, -3, 2, 6);   // body, wings, tail
+    ctx.fillStyle = '#f5f1e6'; ctx.fillRect(2, -1, 3, 2);
+    ctx.restore();
+  }
+}
+
+// ---- grandstands: confetti and coloured smoke for the leader, flags on the roofs ----
+const CONF_COL = ['#e8202a', '#ffd23f', '#2fa84f', '#2456c9', '#f5f1e6', '#f08a2c', '#e85a8a'];
+function standPt(s, u, v) { const c = Math.cos(s.ang), n = Math.sin(s.ang); return [s.x + c * u - n * v, s.y + n * u + c * v]; }
+function ambStepStands(dt, g) {
+  if (g.phase === 'run' && !g.demo) {
+    let lead = null; for (const c of g.cars) if (!c.out && (!lead || c.prog > lead.prog)) lead = c;
+    if (lead) for (const s of g.tr.sprites) {
+      if (!s.crowd || (s.cf || 0) > g.t || Math.abs(s.x - lead.x) > 120 || Math.abs(s.y - lead.y) > 120) continue;
+      if (Math.hypot(s.x - lead.x, s.y - lead.y) > 110) continue;
+      s.cf = g.t + 25; const L = s.crowd.L, D = s.crowd.D, top = D > 30 ? 26 : 16;
+      for (let k = 0; k < 90; k++) { const pt = standPt(s, (Math.random() - .5) * L * .9, (Math.random() - .5) * D * .6);
+        AMB.conf.push({ x: pt[0], y: pt[1], z: 6 + Math.random() * top, vx: (Math.random() - .5) * 20, vy: (Math.random() - .5) * 20, vz: 25 + Math.random() * 35, t: 0, life: 3 + Math.random() * 1.5, col: CONF_COL[k % CONF_COL.length], ph: Math.random() * TAU }); }
+      const cols = [lead.team.a, lead.team.b, 0xe8202a];
+      for (let k = 0; k < 4; k++) { const pt = standPt(s, (k / 3 - .5) * L * .8, -D / 2 + 3);
+        AMB.smoke.push({ x: pt[0], y: pt[1], z: 4, t: 0, life: 4 + Math.random() * 1.5, col: css(cols[k % 3] === 0x1b1b20 ? 0xe8202a : cols[k % 3]), em: 2.5 }); }
+    }
+  }
+  const wx = Math.cos(AMB.wind) * 8, wy = Math.sin(AMB.wind) * 8;
+  for (const q of AMB.conf) { q.t += dt; q.vz -= 40 * dt; if (q.vz < -10) q.vz = -10; q.x += (q.vx + wx) * dt; q.y += (q.vy + wy) * dt; q.z = Math.max(0, q.z + q.vz * dt); q.vx *= .98; q.vy *= .98; q.ph += dt * 9; }
+  AMB.conf = AMB.conf.filter(q => q.t < q.life);
+  const puffs = [];
+  for (const q of AMB.smoke) {
+    q.t += dt; q.x += wx * dt * 1.5; q.y += wy * dt * 1.5; q.z += 9 * dt;
+    if (q.em > 0) { q.em -= dt; if (Math.random() < dt * 8) puffs.push({ x: q.x, y: q.y, z: 4, t: 0, life: 3 + Math.random(), col: q.col, em: 0 }); }
+  }
+  AMB.smoke = AMB.smoke.concat(puffs).filter(q => q.t < q.life || q.em > 0);
+}
+function ambDrawStands(ctx, g, proj) {
+  for (const q of AMB.smoke) { const p = proj(q.x, q.y), r = 3 + q.t * 4; ctx.globalAlpha = Math.max(0, .35 * (1 - q.t / q.life)); ctx.fillStyle = q.col; ctx.beginPath(); ctx.arc(Math.round(p[0]), Math.round(p[1] - q.z), r, 0, TAU); ctx.fill(); }
+  ctx.globalAlpha = 1;
+  for (const q of AMB.conf) { const p = proj(q.x, q.y), x = Math.round(p[0]), y = Math.round(p[1] - q.z); ctx.fillStyle = q.col; if (Math.sin(q.ph) > 0) ctx.fillRect(x, y, 2, 2); else ctx.fillRect(x, y, 2, 1); }
+  // flags on the roofs, blowing with the wind
+  const cam = g.cam, wq = proj(cam.x + Math.cos(AMB.wind) * 10, cam.y + Math.sin(AMB.wind) * 10), w0 = proj(cam.x, cam.y), dir = wq[0] >= w0[0] ? 1 : -1;
+  for (const s of g.tr.sprites) {
+    if (!s.crowd || Math.abs(s.x - cam.x) > 520 || Math.abs(s.y - cam.y) > 520) continue;
+    const L = s.crowd.L, D = s.crowd.D, top = D > 30 ? 32 : 19, n = L >= 100 ? 4 : 2, seed = Math.floor(s.x * 7 + s.y * 13);
+    for (let k = 0; k < n; k++) {
+      const pt = standPt(s, (k + .5) / n * L - L / 2, D / 2 - 2), p = proj(pt[0], pt[1]), x = Math.round(p[0]), y = Math.round(p[1] - top);
+      if (x < -10 || x > VW + 10 || y < -20 || y > VH + 10) continue;
+      const t = TEAMS[Math.abs(seed + k * 3) % TEAMS.length], c1 = css(t.a === 0x1b1b20 ? 0xf5f1e6 : t.a), c2 = css(t.b);
+      ctx.fillStyle = '#d8d8de'; ctx.fillRect(x, y - 9, 1, 9);
+      for (let j = 0; j < 7; j++) { const yy = y - 9 + Math.round(Math.sin(AMB.t * 7 + j * .9 + k) * (j / 7) * 1.5); ctx.fillStyle = c1; ctx.fillRect(x + dir * (j + 1), yy, 1, 2); ctx.fillStyle = c2; ctx.fillRect(x + dir * (j + 1), yy + 2, 1, 2); }
+    }
+  }
+}
+
+// ---- butterflies over the grass of the park circuit ----
+function ambStepFlies(dt, g, cam, f) {
+  if (g.tr.def.id !== 'valle' || g.tr.theme.night || (g.wet || 0) > .3) { AMB.flies.length = 0; return; }
+  const tr = g.tr, N = tr.n;
+  while (AMB.flies.length < 14) {
+    const i = ((f.idx || 0) + Math.floor((Math.random() - .3) * 90) + N) % N, side = Math.random() < .5 ? 1 : -1, d = wallAt(tr, i, side) + 8 + Math.random() * 90;
+    AMB.flies.push({ x: tr.x[i] + tr.nx[i] * side * d, y: tr.y[i] + tr.ny[i] * side * d, z: 3 + Math.random() * 6, a: Math.random() * TAU, ph: Math.random() * TAU, col: ['#ffd23f', '#f5f1e6', '#e85a8a', '#6fb4ff', '#f08a2c'][Math.floor(Math.random() * 5)] });
+  }
+  for (const b of AMB.flies) { b.a += (Math.random() - .5) * dt * 6; b.x += Math.cos(b.a) * 12 * dt; b.y += Math.sin(b.a) * 12 * dt; b.ph += dt * 18; b.z = Math.max(2, Math.min(10, b.z + (Math.random() - .5) * dt * 12)); }
+  AMB.flies = AMB.flies.filter(b => Math.hypot(b.x - cam.x, b.y - cam.y) < 420);
+}
+function ambDrawFlies(ctx, proj) {
+  for (const b of AMB.flies) {
+    const p = proj(b.x, b.y), x = Math.round(p[0]), y = Math.round(p[1] - b.z); if (x < -4 || x > VW + 4 || y < -4 || y > VH + 4) continue;
+    ctx.fillStyle = 'rgba(0,0,0,.15)'; ctx.fillRect(x, Math.round(p[1]), 2, 1);
+    ctx.fillStyle = b.col; if (Math.sin(b.ph) > 0) { ctx.fillRect(x - 1, y, 1, 2); ctx.fillRect(x + 1, y, 1, 2); } else ctx.fillRect(x, y, 1, 2);
+  }
+}
+
+// ---- grass, leaves, sand and stones thrown up by a car off the track (called by the race step) ----
+function ambKick(c, g, sp) {
+  if (!S.extra || AMB.deb.length > 220 || Math.random() > .6) return;
+  const id = g.tr.def.id, wet = (g.wet || 0) > .4;
+  let kind = null;
+  if (c.surf === 3) kind = 'stone'; else if (id === 'valle') kind = 'leaf'; else if (id === 'dune') kind = 'sand';
+  if (!kind) return;
+  const n = kind === 'sand' ? 1 : 2;
+  for (let k = 0; k < n; k++) {
+    const a = c.ang + Math.PI + (Math.random() - .5) * 1.2, s = 20 + Math.random() * 50 + sp * .08, side = (Math.random() - .5) * 10;
+    const col = kind === 'leaf' ? ['#3f8443', '#5a9e4a', '#2f6a38', '#8a6a3a', '#7ea84a'][Math.floor(Math.random() * 5)] : kind === 'stone' ? ['#bdb6a6', '#9a958a', '#d6ccb4'][Math.floor(Math.random() * 3)] : css(g.tr.theme.dust);
+    AMB.deb.push({ kind, x: c.x - Math.cos(c.ang) * 12 - Math.sin(c.ang) * side, y: c.y - Math.sin(c.ang) * 12 + Math.cos(c.ang) * side,
+      vx: Math.cos(a) * s + c.vx * .25, vy: Math.sin(a) * s + c.vy * .25, z: 1, vz: kind === 'sand' ? 6 + Math.random() * 8 : (wet ? 10 : 18) + Math.random() * 30, t: 0,
+      life: kind === 'sand' ? 1.4 + Math.random() * .8 : kind === 'leaf' ? 1.2 + Math.random() * .8 : .7, col, ph: Math.random() * TAU });
+  }
+}
+function ambStepDebris(dt) {
+  for (const q of AMB.deb) {
+    q.t += dt; q.x += q.vx * dt; q.y += q.vy * dt; q.ph += dt * 14;
+    const drag = q.kind === 'leaf' ? 2.2 : q.kind === 'sand' ? 1.6 : .8; q.vx -= q.vx * drag * dt; q.vy -= q.vy * drag * dt;
+    if (q.kind === 'sand') q.z += q.vz * dt; else { q.vz -= (q.kind === 'leaf' ? 45 : 140) * dt; if (q.kind === 'leaf' && q.vz < -12) q.vz = -12; q.z += q.vz * dt; if (q.z <= 0) { q.z = 0; q.vz *= -.3; q.vx *= .5; q.vy *= .5; } }
+  }
+  AMB.deb = AMB.deb.filter(q => q.t < q.life);
+}
+function ambDrawDebris(ctx, proj) {
+  for (const q of AMB.deb) {
+    const p = proj(q.x, q.y), x = Math.round(p[0]), y = Math.round(p[1] - q.z), k = 1 - q.t / q.life;
+    ctx.fillStyle = q.col;
+    if (q.kind === 'sand') { const r = 2 + q.t * 7; ctx.globalAlpha = .28 * k; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); ctx.globalAlpha = 1; }
+    else if (q.kind === 'leaf') { if (Math.sin(q.ph) > 0) ctx.fillRect(x, y, 2, 1); else ctx.fillRect(x, y, 1, 2); }
+    else ctx.fillRect(x, y, 1, 1);
+  }
+}
+
 function ambDraw(dt, g, f, proj) {
-  if (!S.extra || !g || !g.tr) { if (AMB.birds.length || AMB.heli) ambReset(); return; }
+  if (!S.extra || !g || !g.tr) { if (AMB.birds.length || AMB.heli || AMB.blimp || AMB.jets.length) ambReset(); return; }
   const cam = g.cam, R = Math.hypot(VW / 2, VH / SQ / 2) + 50;
-  if (!g.paused) { ambStepBirds(dt, g, cam, R); ambStepHeli(dt, g, f, proj); }
+  AMB.proj = proj;
+  if (!g.paused) {
+    AMB.t += dt;
+    ambStepBirds(dt, g, cam, R); ambStepHeli(dt, g, f, proj); ambStepBlimp(dt, g, cam, R); ambStepJets(dt, g, cam, R);
+    ambStepStands(dt, g); ambStepFlies(dt, g, cam, f); ambStepDebris(dt);
+  }
   ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ambDrawBirds(ctx, g, proj);
+  ambDrawDebris(ctx, proj); ambDrawFlies(ctx, proj); ambDrawStands(ctx, g, proj);
+  ambDrawBirds(ctx, g, proj); ambDrawJets(ctx); ambDrawBlimp(ctx, g, proj);
   if (!g.demo) ambDrawHeli(ctx, g);
   ctx.restore();
 }
@@ -4037,6 +4234,7 @@ function step(dt) {
     if (running) { if (!c.remote) lapLogic(c, tr); if (!c.fin) { const i = c.idx; if (c.lap > g.passLap[i]) { g.passLap[i] = c.lap; g.passT[i] = g.t; } } }
     const sp = Math.hypot(c.vx, c.vy);
     if (c.surf >= 2 && sp > 50 && Math.random() < .5) dust(c, css(g.wet ? 0x6b6a58 : tr.theme.dust));
+    if (c.surf >= 2 && sp > 50) ambKick(c, g, sp);
     if (g.wet && sp > 70 && !c.inPit && Math.random() < g.wet * .2 * Math.min(1, sp / 200)) spray(c);
     if (c.slide > 30 || (c.brk > .5 && c.vf > 200)) skid(c, tr, Math.min(.25, (c.slide || 40) / 300));
     if (!c.player && !c.remote && !c.pit && running && g.phase === 'run') { if (sp < 12) { c.stuck += dt; if (c.stuck > 2.5) { const i = c.idx; c.x = tr.x[i] + tr.nx[i] * tr.line[i]; c.y = tr.y[i] + tr.ny[i] * tr.line[i]; c.ang = tr.a[i]; c.vx = Math.cos(c.ang) * 40; c.vy = Math.sin(c.ang) * 40; c.stuck = 0; } } else c.stuck = 0; }

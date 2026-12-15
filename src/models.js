@@ -154,17 +154,30 @@ function bridgeVox(S) {
   return v;
 }
 // invented sponsors (no real brands): name, background, letters
-const BRANDS = [['SUPER F1', 0xe8202a, 0xf5f1e6], ['TURBOLA', 0x2456c9, 0xffd23f], ['PNEUMA', 0x1b1b20, 0xf2c230], ['VELOX', 0xf28a1f, 0x1b1b20], ['GOMMA', 0x1ba39c, 0xf5f1e6], ['VOLTA', 0x7a3fd0, 0xf5f1e6], ['BLU MARE', 0x1d4f9a, 0xf5f1e6], ['GRAN PREMIO', 0x1e6b45, 0xf5f1e6]];
-const FONT3 = { A: '010101111101101', B: '110101110101110', E: '111100110100111', F: '111100110100100', G: '111100101101111', I: '111010010010111', L: '100100100100111', M: '111111101101101', N: '101111111101101', O: '111101101101111', P: '111101111100100', R: '110101110101101', S: '111100111001111', T: '111010010010010', U: '101101101101111', V: '101101101101010', X: '101101010101101', '1': '010110010010111', ' ': '000000000000000' };
+const BRANDS = [['SUPER F1', 0xe8202a, 0xf5f1e6], ['TURBOLA', 0x2456c9, 0xffd23f], ['PNEUMA', 0x1b1b20, 0xf2c230], ['VELOX', 0xf28a1f, 0x1b1b20], ['GOMMA', 0x1ba39c, 0xf5f1e6], ['VOLTA', 0x7a3fd0, 0xf5f1e6], ['BLU MARE', 0x1d4f9a, 0xf5f1e6], ['GRAN PREMIO', 0x1e6b45, 0xf5f1e6],
+  // invented sponsors, each with a small pixel logo before the name (see LOGOS): none imitates a real brand
+  ['KRONOX', 0x14213d, 0xe8d9a8, 'clock', 0xd9372e], ['SAETTA', 0xf2c230, 0x1b1b20, 'bolt'], ['NOBIL OIL', 0x1e6b45, 0xf6c62c, 'drop'],
+  ['GRIPPA', 0x1b1b20, 0xf5f1e6, 'tyre', 0xf2c230], ['ALBATRO AIR', 0x2a8fd6, 0xf5f1e6, 'plane'], ['CAFFE LAMPO', 0x5a3424, 0xf0e2c8, 'cup']];
+// 5-row pixel logos: 1 = text colour, 2 = accent colour (5th element of the brand)
+const LOGOS = {
+  clock: ['01110', '10201', '10221', '10001', '01110'], bolt: ['0011', '0110', '1111', '0110', '1100'],
+  drop: ['00100', '01110', '11111', '11111', '01110'], tyre: ['01110', '12221', '12021', '12221', '01110'],
+  plane: ['00100', '00100', '11111', '00100', '01110'], cup: ['10100', '01010', '11110', '11101', '11100'],
+};
+// width in pixels of one "logo + name" at scale sc
+function brandW(br, sc) { const L = br[3] && LOGOS[br[3]]; return br[0].length * 4 * sc - sc + (L ? (L[0].length + 2) * sc : 0); }
+const FONT3 = { A: '010101111101101', B: '110101110101110', E: '111100110100111', F: '111100110100100', G: '111100101101111', I: '111010010010111', L: '100100100100111', M: '111111101101101', N: '101111111101101', O: '111101101101111', P: '111101111100100', R: '110101110101101', S: '111100111001111', T: '111010010010010', U: '101101101101111', V: '101101101101010', X: '101101010101101', '1': '010110010010111', ' ': '000000000000000', C: '111100100100111', D: '110101101101110', H: '101101111101101', J: '001001001101111', K: '101101110101101', Q: '111101101111001', W: '101101111111101', Y: '101101010010010', Z: '111001010100111' };
 // Sponsor panel as a flat picture with a pixel font. Vertical faces of stacked voxels are
 // only 1 px per layer on screen, too thin for lettering, so panels over the track are drawn
 // as billboards facing the camera (see drawBill).
 function billImage(br, W, H, sc) {
   const c = makeCanvas(W, H), g = c.getContext('2d'); g.fillStyle = css(br[1]); g.fillRect(0, 0, W, H);
-  const tw = br[0].length * 4 * sc - sc, gap = 14 * sc, n = Math.max(1, Math.floor((W + gap) / (tw + gap)));
+  const tw = brandW(br, sc), gap = 14 * sc, logo = br[3] && LOGOS[br[3]], n = Math.max(1, Math.floor((W + gap) / (tw + gap)));
   let x0 = Math.round((W - (n * tw + (n - 1) * gap)) / 2); const y0 = Math.round((H - 5 * sc) / 2);
   g.fillStyle = css(br[2]);
-  for (let k = 0; k < n; k++) { let x = x0 + k * (tw + gap); for (const ch of br[0]) { const gl = FONT3[ch] || FONT3[' ']; for (let r = 0; r < 5; r++) for (let q = 0; q < 3; q++) if (gl[r * 3 + q] === '1') g.fillRect(x + q * sc, y0 + r * sc, sc, sc); x += 4 * sc; } }
+  for (let k = 0; k < n; k++) { let x = x0 + k * (tw + gap);
+    if (logo) { for (let r = 0; r < 5; r++) for (let q = 0; q < logo[r].length; q++) { const v = logo[r][q]; if (v === '0') continue; g.fillStyle = css(v === '2' && br[4] != null ? br[4] : br[2]); g.fillRect(x + q * sc, y0 + r * sc, sc, sc); } g.fillStyle = css(br[2]); x += (logo[0].length + 2) * sc; }
+    for (const ch of br[0]) { const gl = FONT3[ch] || FONT3[' ']; for (let r = 0; r < 5; r++) for (let q = 0; q < 3; q++) if (gl[r * 3 + q] === '1') g.fillRect(x + q * sc, y0 + r * sc, sc, sc); x += 4 * sc; } }
   return c;
 }
 // red start lights on the gantry over the grid (the lamps of gantryVox)
