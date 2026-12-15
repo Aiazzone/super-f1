@@ -6,18 +6,20 @@
 //   power: acceleration, top: top speed, grip: cornering grip, brake: braking force,
 //   agil: steering response (how fast the car rotates), ai: pace of the AI driver.
 const TEAMS = [
-  { id: 'vela', name: 'Scuderia Vela', a: 0xd8262a, b: 0xf2efe6, c: 0xf6c42d, power: 1.012, top: 1.008, grip: 1.0, brake: 1.0, agil: .998, ai: .985, drv: 'M. Rinaldi', blurb: 'Motore potente, pilota esperto. La squadra da battere.' },
-  { id: 'nord', name: 'Nordwind', a: 0xb9c0c8, b: 0x14b3a6, c: 0x1b1b20, power: 1.0, top: .996, grip: 1.015, brake: 1.004, agil: 1.0, ai: .98, drv: 'K. Brandt', blurb: 'Aerodinamica raffinata: vola nelle curve veloci.' },
-  { id: 'arancia', name: 'Arancia GP', a: 0xf28a1f, b: 0x2456c9, c: 0xf2efe6, power: 1.002, top: 1.002, grip: 1.006, brake: 1.004, agil: 1.006, ai: .975, drv: 'O. Hughes', blurb: 'Equilibrata e prevedibile. Ottima per imparare.' },
-  { id: 'tempesta', name: 'Tempesta Racing', a: 0x1d2f6f, b: 0xf2c230, c: 0xd8262a, power: 1.006, top: 1.014, grip: .994, brake: .986, agil: .996, ai: .97, drv: 'S. Laurent', blurb: 'Velocissima sul dritto, nervosa in frenata.' },
-  { id: 'foresta', name: 'Foresta F1', a: 0x1e6b45, b: 0xa7e04a, c: 0xf2efe6, power: .988, top: .996, grip: 1.006, brake: 1.004, agil: 1.016, ai: .962, drv: 'D. Okoro', blurb: 'Telaio agile, ma il motore fatica in uscita.' },
-  { id: 'onyx', name: 'Onyx Motorsport', a: 0x1b1b20, b: 0xd9a93a, c: 0xd9a93a, power: 1.0, top: 1.0, grip: .994, brake: 1.016, agil: .992, ai: .955, drv: 'E. Vidal', blurb: 'Elegante e testarda. Premia chi frena tardi.' },
-  { id: 'volt', name: 'Volt Engineering', a: 0xeeeeea, b: 0x7a3fd0, c: 0x7a3fd0, power: 1.014, top: .988, grip: .998, brake: 1.0, agil: 1.004, ai: .948, drv: 'T. Sato', blurb: 'Giovane squadra elettrica. Tanta coppia, poca punta.' },
-  { id: 'lampo', name: 'Lampo Team', a: 0xf07aa8, b: 0x2a6fd0, c: 0xf2efe6, power: .99, top: .99, grip: .992, brake: .996, agil: 1.0, ai: .942, drv: 'A. Novak', blurb: 'La più lenta del gruppo. Vincere qui vale doppio.' },
-  { id: 'vulcano', name: 'Vulcano Corse', a: 0x7a1424, b: 0xf28a1f, c: 0x1b1b20, power: 1.008, top: 1.004, grip: .996, brake: 1.002, agil: .994, ai: .968, drv: 'A. Moretti', blurb: 'Motore rabbioso e trazione brusca: esce forte dalle curve lente.' },
-  { id: 'aurora', name: 'Aurora F1 Team', a: 0x5fc4f0, b: 0xf2efe6, c: 0x1d3f8a, power: .996, top: 1.0, grip: 1.01, brake: .998, agil: 1.004, ai: .958, drv: 'E. Lindgren', blurb: 'Leggera e precisa: brilla nelle curve veloci.' },
-  { id: 'sole', name: 'Sole Motorsport', a: 0xf6c42d, b: 0x1b1b20, c: 0xd8262a, power: 1.0, top: 1.006, grip: .996, brake: 1.008, agil: .996, ai: .95, drv: 'R. Costa', blurb: 'Squadra di garagisti testardi. Frena tardi e non molla mai.' },
+  { id: 'vela', name: 'Scuderia Vela', a: 0xd8262a, b: 0xf2efe6, c: 0xf6c42d, power: 1.012, top: 1.008, grip: 1.0, brake: 1.0, agil: .998, ai: .985, drv: 'M. Rinaldi' },
+  { id: 'nord', name: 'Nordwind', a: 0xb9c0c8, b: 0x14b3a6, c: 0x1b1b20, power: 1.0, top: .996, grip: 1.015, brake: 1.004, agil: 1.0, ai: .98, drv: 'K. Brandt' },
+  { id: 'arancia', name: 'Arancia GP', a: 0xf28a1f, b: 0x2456c9, c: 0xf2efe6, power: 1.002, top: 1.002, grip: 1.006, brake: 1.004, agil: 1.006, ai: .975, drv: 'O. Hughes' },
+  { id: 'tempesta', name: 'Tempesta Racing', a: 0x1d2f6f, b: 0xf2c230, c: 0xd8262a, power: 1.006, top: 1.014, grip: .994, brake: .986, agil: .996, ai: .97, drv: 'S. Laurent' },
+  { id: 'foresta', name: 'Foresta F1', a: 0x1e6b45, b: 0xa7e04a, c: 0xf2efe6, power: .988, top: .996, grip: 1.006, brake: 1.004, agil: 1.016, ai: .962, drv: 'D. Okoro' },
+  { id: 'onyx', name: 'Onyx Motorsport', a: 0x1b1b20, b: 0xd9a93a, c: 0xd9a93a, power: 1.0, top: 1.0, grip: .994, brake: 1.016, agil: .992, ai: .955, drv: 'E. Vidal' },
+  { id: 'volt', name: 'Volt Engineering', a: 0xeeeeea, b: 0x7a3fd0, c: 0x7a3fd0, power: 1.014, top: .988, grip: .998, brake: 1.0, agil: 1.004, ai: .948, drv: 'T. Sato' },
+  { id: 'lampo', name: 'Lampo Team', a: 0xf07aa8, b: 0x2a6fd0, c: 0xf2efe6, power: .99, top: .99, grip: .992, brake: .996, agil: 1.0, ai: .942, drv: 'A. Novak' },
+  { id: 'vulcano', name: 'Vulcano Corse', a: 0x7a1424, b: 0xf28a1f, c: 0x1b1b20, power: 1.008, top: 1.004, grip: .996, brake: 1.002, agil: .994, ai: .968, drv: 'A. Moretti' },
+  { id: 'aurora', name: 'Aurora F1 Team', a: 0x5fc4f0, b: 0xf2efe6, c: 0x1d3f8a, power: .996, top: 1.0, grip: 1.01, brake: .998, agil: 1.004, ai: .958, drv: 'E. Lindgren' },
+  { id: 'sole', name: 'Sole Motorsport', a: 0xf6c42d, b: 0x1b1b20, c: 0xd8262a, power: 1.0, top: 1.006, grip: .996, brake: 1.008, agil: .996, ai: .95, drv: 'R. Costa' },
 ];
+// the blurb is resolved at read time from the language files
+for (const t of TEAMS) Object.defineProperty(t, 'blurb', { get() { return loc('teams.' + this.id + '.blurb'); }, enumerable: true });
 // 2026-style car: shorter wheelbase and narrower than the old cars, flat floor, simple
 // front wing and rear wing with an active (movable) flap, halo, "coke-bottle" sidepods.
 // 38 x 15 voxels ~ 5.5 x 1.9 m at our scale (car front = +x).

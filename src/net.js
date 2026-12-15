@@ -6,19 +6,13 @@
 // between the last two states received, so they move smoothly.
 const NET = { ws: null, state: 'off', id: 0, host: 0, players: [], cfg: { track: 'valle', laps: 3, ai: 1, diff: 1 }, url: '', err: '', sendAcc: 0, view: false };
 const NET_HZ = 20, NET_DELAY = .1, NET_PORT = 8080;
-// fun names for players who do not choose one (same list as FUN_NAMES in server/server.py):
-// the server keeps them unique in the lobby
-const FUN_NAMES = ['Turbo Tartaruga', 'Capitan Cordolo', 'Fulmine Lento', 'Gomma Morbida', 'Freno a Mano', 'Lady Rettilineo',
-  'Barone Bandiera', 'Volante Matto', 'Scia Lunga', 'Missile Gentile', 'Nonno Sprint', 'Ruota Libera',
-  'Zio Sorpasso', 'Bolide Pigro', 'Mago del Box', 'Re della Curva', 'Regina del Giro', 'Saetta Smarrita',
-  'Doppia Chicane', 'Cavallo Vapore', 'Pippo Pit Stop', 'Sgommata Felice', 'Testacoda Tony', 'Piedone Pesante',
-  'Marmitta Ribelle', 'Asfalto Rovente', 'Gommino Veloce', 'Fanalino di Coda', 'Tachimetro Ballerino', 'Bandierina Gialla',
-  'Sterzo Ribelle', "Cerchione d'Oro", 'Lampo Distratto', 'Polvere di Stelle', 'Ciclone Educato', 'Dottor Derapata',
-  'Prof. Pit Lane', 'Contessa Pistone', 'Molla Allegra', 'Spoiler Spiritoso', 'Alettone Audace', 'Diffusore Dispettoso',
-  'Tornado Timido', 'Razzo Rilassato', 'Cometa Curiosa', 'Cronometro Pazzo', 'Scintilla Veloce', 'Pilota Pistacchio',
-  'Bisonte in Scia', 'Gufo del Giro Veloce'];
-function funName(not) { const L = FUN_NAMES.filter(n => n !== not); return L[Math.floor(Math.random() * L.length)]; }
+// fun names for players who do not choose one: the list 'net.funNames' of the language. The client
+// sends it to the server ("names" in hello/name), which swaps a fun name already taken in the lobby
+// for a free one of that list
+function funName(not) { const L = locl('net.funNames').filter(n => n !== not); return L[Math.floor(Math.random() * L.length)]; }
 if (!S.name) { S.name = funName(); S.nameAuto = 1; save(); }
+// NET.err is '' or [key, vars] (translated when shown) or a plain text
+function netErrText() { const e = NET.err; return Array.isArray(e) ? loc(e[0], e[1]) : e; }
 const served = () => /^https?:$/.test(location.protocol) && !!location.host;
 // "192.168.1.10", "192.168.1.10:8080", "http://192.168.1.10:8080/" -> "192.168.1.10:8080"
 function netHost(a) { a = String(a || '').trim().replace(/^(https?|wss?):\/\//, '').replace(/\/.*$/, ''); return !a ? '' : /:\d+$/.test(a) ? a : a + ':' + NET_PORT; }
@@ -39,16 +33,16 @@ function netSend(o) { if (NET.ws && NET.ws.readyState === 1) NET.ws.send(JSON.st
 function netConnect(url) {
   netClose(true);
   NET.url = url; NET.state = 'connecting'; NET.err = ''; NET.id = 0;
-  let ws; try { ws = new WebSocket(url); } catch (e) { NET.state = 'off'; NET.err = 'Indirizzo non valido'; showNet(); return; }
+  let ws; try { ws = new WebSocket(url); } catch (e) { NET.state = 'off'; NET.err = ['net.err.badAddr']; showNet(); return; }
   NET.ws = ws;
-  ws.onopen = () => { NET.state = 'lobby'; netSend({ t: 'hello', name: S.name || funName(), auto: !!S.nameAuto, team: S.team }); };
+  ws.onopen = () => { NET.state = 'lobby'; netSend({ t: 'hello', name: S.name || funName(), auto: !!S.nameAuto, team: S.team, names: locl('net.funNames') }); };
   ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (_) { return; } netOn(m); };
   ws.onclose = () => {
     if (NET.ws !== ws) return;
     const was = NET.state; NET.ws = null; NET.state = 'off'; NET.id = 0;
-    if (was === 'connecting') NET.err = 'Server non raggiungibile';
-    if (G && G.net) { netOrphan(); toast('Connessione persa: la gara continua contro l\'IA'); }
-    else if (NET.view) { if (!NET.err) NET.err = 'Connessione chiusa'; showNet(); }
+    if (was === 'connecting') NET.err = ['net.err.unreachable'];
+    if (G && G.net) { netOrphan(); toast(loc('net.lost')); }
+    else if (NET.view) { if (!NET.err) NET.err = ['net.err.closed']; showNet(); }
   };
   ws.onerror = () => { };
   showNet();
@@ -64,7 +58,10 @@ function netOn(m) {
       if (NET.view && (!G || !G.net)) showNet();
       break;
     }
-    case 'err': toast(m.msg); if (m.fatal) { NET.err = m.msg; } break;
+    case 'err': {   // the server sends a code (translated here) and an Italian text for old clients
+      const e = m.code ? ['net.err.' + m.code, { max: m.max }] : String(m.msg || '');
+      toast(Array.isArray(e) ? loc(e[0], e[1]) : e); if (m.fatal) { NET.err = e; } break;
+    }
     case 'start': netStart(m); break;
     case 'st': if (G && G.net) netApply(G.cars.find(c => c.pid === m.id), m.s); break;
     case 'ai': if (G && G.net) for (const s of m.s) { const c = G.cars.find(o => o.ai && o.slot === s[13]); if (c && c.remote) netApply(c, s); } break;
@@ -110,11 +107,11 @@ function netTick(dt) {
   netSend({ t: 'st', s: netPack(G.player) });
   if (netIsHost()) { const ai = G.cars.filter(c => c.ai && !c.remote); if (ai.length) netSend({ t: 'ai', s: ai.map(netPack) }); }
 }
-function netTakeOverAI() { for (const c of G.cars) if (c.ai && c.remote) { c.remote = false; c.buf.length = 0; } toast('Ora sei tu l\'host: guidi le monoposto dell\'IA'); }
+function netTakeOverAI() { for (const c of G.cars) if (c.ai && c.remote) { c.remote = false; c.buf.length = 0; } toast(loc('net.nowHost')); }
 function netOrphan() { for (const c of G.cars) if (c.remote) { c.remote = false; c.ai = true; c.buf.length = 0; c.skill = c.team.ai * DIFF[S.diff].k; } }
 function netRetire(id) {
   const c = G.cars.find(o => o.pid === id); if (!c || c.fin) return;
-  G.cars.splice(G.cars.indexOf(c), 1); toast((c.name || 'Un pilota') + ' si è ritirato');
+  G.cars.splice(G.cars.indexOf(c), 1); toast(c.name ? loc('net.retired', { name: c.name }) : loc('net.retiredAnon'));
 }
 // ---- race start ----
 function netStart(m) {
@@ -137,7 +134,7 @@ function netGrid(g, tr, m) {
     const team = TEAMS[s.team], me = s.pid === NET.id;
     const c = newCar(team, me, me ? 1 : team.ai * diff); if (!me) aiPace(c, m.diff != null ? m.diff : S.diff);
     c.slot = k; c.buf = [];
-    if (s.pid) { c.pid = s.pid; c.name = (m.names && m.names[s.pid]) || 'Pilota'; c.remote = !me; }
+    if (s.pid) { c.pid = s.pid; c.name = (m.names && m.names[s.pid]) || loc('net.driver'); c.remote = !me; }
     else { c.ai = true; c.remote = !host; }
     placeCar(c, gridPos(tr, k)); g.cars.push(c); if (me) g.player = c;
   });
@@ -160,7 +157,7 @@ function netAddrs() {
   return ips.map(ip => 'http://' + ip + ':' + port);
 }
 function netCopy(text, btn) {
-  const done = () => { btn.textContent = 'Copiato!'; setTimeout(() => { btn.textContent = 'Copia'; }, 1400); };
+  const done = () => { btn.textContent = loc('net.copied'); setTimeout(() => { btn.textContent = loc('net.copy'); }, 1400); };
   if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done, () => { });
   else { const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); done(); } catch (e) { } t.remove(); }
 }
@@ -182,56 +179,59 @@ function showNet() {
   if (NET.state === 'lobby' && NET.id && !NET.inLobby) { NET.inLobby = true; netSend({ t: 'where', lobby: true }); }
   if (NET.state === 'off' && !NET.probe) { netHome(); return; }
   let body;
-  const nameBox = '<div class="panel opt col"><div><b>Il tuo nome</b><span>Scelto dal gioco: cambialo se vuoi. Se un altro pilota ha lo stesso nome si aggiunge un numero.</span></div><div class="nrow"><input id="n-name" class="inp" maxlength="20" value="' + netEsc(S.name || '') + '"><button class="btn sm" id="n-dice" title="Un altro nome di fantasia" aria-label="Un altro nome di fantasia">🎲</button></div></div>';
-  const err = NET.err ? '<p class="note" style="color:var(--hot)">' + netEsc(NET.err) + '</p>' : '';
+  // a fun name given by the game follows the language: changed language, new name from its list
+  if (NET.state === 'off' && S.nameAuto && locl('net.funNames').indexOf(S.name) < 0) { S.name = funName(); save(); }
+  const diceBtn = '<button class="btn sm" id="n-dice" title="' + loc('net.dice') + '" aria-label="' + loc('net.dice') + '">🎲</button>';
+  const nameBox = '<div class="panel opt col"><div><b>' + loc('net.yourName') + '</b><span>' + loc('net.nameHint') + '</span></div><div class="nrow"><input id="n-name" class="inp" maxlength="20" value="' + netEsc(S.name || '') + '">' + diceBtn + '</div></div>';
+  const err = NET.err ? '<p class="note" style="color:var(--hot)">' + netEsc(netErrText()) + '</p>' : '';
   if (NET.state === 'off') {
     const here = NET.here, local = NET.local, wait = NET.probe === 'wait';
-    const info = j => (j.host ? netEsc(j.host) : 'Nessuno') + ' · ' + j.players + '/' + j.max + ' piloti' + (j.racing ? ' · gara in corso' : '');
+    const info = j => (j.host ? netEsc(j.host) : loc('net.nobody')) + ' · ' + loc('net.nDrivers', { n: j.players, max: j.max }) + (j.racing ? ' · ' + loc('net.racingNow') : '');
     // ---- create ----
     let create;
-    if (wait) create = '<p class="note">Cerco il server…</p>';
-    else if (served() && here && here.players) create = '<p class="note">Su questo server c\'è già una partita (' + info(here) + '): usa <b>Partecipa</b>.</p>';
-    else if (served() && here) create = '<p class="note">Il server è pronto. Crea la partita e passa l\'indirizzo agli amici: sarai tu a scegliere circuito e regole.</p><button class="btn go" id="n-create">Crea la partita</button>';
-    else if (local) create = '<p class="note">Il server è già avviato su questo PC. Apri il gioco dal server per creare la partita.</p><button class="btn go" id="n-open">Apri dal server</button>';
-    else create = '<p class="note">Per ospitare una partita serve il server sul tuo PC: fai doppio clic su <b>Avvia Super F1 LAN</b> (<code>avvia_server_lan.bat</code>, su Linux/Mac <code>avvia_server_lan.sh</code>) nella cartella del gioco. Si apre il gioco già pronto; questa pagina non può avviarlo da sola.</p><button class="btn" id="n-retry">Ho avviato il server: riprova</button>';
+    if (wait) create = '<p class="note">' + loc('net.searching') + '</p>';
+    else if (served() && here && here.players) create = '<p class="note">' + loc('net.alreadyGame', { info: info(here) }) + '</p>';
+    else if (served() && here) create = '<p class="note">' + loc('net.serverReady') + '</p><button class="btn go" id="n-create">' + loc('net.create') + '</button>';
+    else if (local) create = '<p class="note">' + loc('net.localRunning') + '</p><button class="btn go" id="n-open">' + loc('net.openServer') + '</button>';
+    else create = '<p class="note">' + loc('net.needServer') + '</p><button class="btn" id="n-retry">' + loc('net.retry') + '</button>';
     // ---- join ----
     const recent = (S.recent || []).filter(h => h !== netHost(S.server)).map(h => '<button class="btn sm" data-rec="' + netEsc(h) + '">' + netEsc(h) + '</button>').join('');
     let join = '';
-    if (served() && here) join += '<div class="panel opt"><div><b>Partita su questo server</b><span>' + info(here) + '</span></div><button class="btn go sm" id="n-joinhere"' + (here.players >= here.max ? ' disabled' : '') + '>Entra</button></div>' + (here.players ? '' : '<p class="note">Nessuno l\'ha ancora creata: entrando la crei tu.</p>');
-    else join += '<div class="panel opt col"><div><b>Indirizzo della partita</b><span>Quello che ti passa chi l\'ha creata, es. 192.168.1.10:8080</span></div><input id="n-url" class="inp" value="' + netEsc(S.server || '') + '" placeholder="192.168.1.10:8080">' + (recent ? '<div class="nrow">' + recent + '</div>' : '') + '</div><button class="btn go" id="n-join">Entra</button>';
-    const tab = m => '<button class="lan-card' + (NET.mode === m ? ' on' : '') + '" data-lm="' + m + '"><b>' + (m === 'create' ? 'Crea partita' : 'Partecipa') + '</b><span>' + (m === 'create' ? 'Ospiti tu: scegli circuito e regole' : 'Entra nella partita di un amico') + '</span></button>';
+    if (served() && here) join += '<div class="panel opt"><div><b>' + loc('net.gameHere') + '</b><span>' + info(here) + '</span></div><button class="btn go sm" id="n-joinhere"' + (here.players >= here.max ? ' disabled' : '') + '>' + loc('net.enter') + '</button></div>' + (here.players ? '' : '<p class="note">' + loc('net.noneYet') + '</p>');
+    else join += '<div class="panel opt col"><div><b>' + loc('net.addr') + '</b><span>' + loc('net.addrHint') + '</span></div><input id="n-url" class="inp" value="' + netEsc(S.server || '') + '" placeholder="192.168.1.10:8080">' + (recent ? '<div class="nrow">' + recent + '</div>' : '') + '</div><button class="btn go" id="n-join">' + loc('net.enter') + '</button>';
+    const tab = m => '<button class="lan-card' + (NET.mode === m ? ' on' : '') + '" data-lm="' + m + '"><b>' + (m === 'create' ? loc('net.tabCreate') : loc('net.tabJoin')) + '</b><span>' + (m === 'create' ? loc('net.tabCreateHint') : loc('net.tabJoinHint')) + '</span></button>';
     body = '<div class="lan-cards">' + tab('create') + tab('join') + '</div>' + nameBox +
       (NET.mode === 'create' ? '<div class="panel col lan-box">' + create + '</div>' : NET.mode === 'join' ? '<div class="panel col lan-box">' + join + '</div>' : '') + err +
-      '<p class="note">Stessa rete Wi-Fi, da PC o telefono. Fino a ' + TEAMS.length + ' piloti; i posti liberi vanno all\'IA.</p>';
+      '<p class="note">' + loc('net.footer', { n: TEAMS.length }) + '</p>';
   } else if (NET.state === 'connecting' || !NET.id) {
-    body = '<div class="panel opt"><div><b>Connessione…</b><span>' + netEsc(NET.url) + '</span></div><button class="btn sm" id="n-cancel">Annulla</button></div>';
+    body = '<div class="panel opt"><div><b>' + loc('net.connecting') + '</b><span>' + netEsc(NET.url) + '</span></div><button class="btn sm" id="n-cancel">' + loc('net.cancel') + '</button></div>';
   } else {
     const me = NET.players.find(p => p.id === NET.id) || { team: S.team }, host = netIsHost(), cfg = NET.cfg;
     const taken = new Set(NET.players.filter(p => p.id !== NET.id).map(p => p.team));
-    const list = NET.players.map(p => '<tr class="' + (p.id === NET.id ? 'you' : '') + '"><td>' + (p.id === NET.host ? '★' : '') + '</td><td>' + flagHTML(TEAMS[p.team]) + netEsc(p.name) + (p.id === NET.id ? ' (tu)' : '') + '</td><td class="g">' + TEAMS[p.team].name + '</td><td class="t">' + (p.lobby ? 'Pronto' : p.racing ? 'In gara' : 'Risultati') + '</td></tr>').join('');
-    const chips = TEAMS.map((tt, k) => '<button class="tchip' + (k === me.team ? ' on' : '') + '" data-nt="' + k + '"' + (taken.has(k) ? ' disabled title="Già scelta"' : '') + ' aria-label="' + tt.name + '"><i style="background:' + css(tt.a) + '"></i><i style="background:' + css(tt.b) + '"></i></button>').join('');
+    const list = NET.players.map(p => '<tr class="' + (p.id === NET.id ? 'you' : '') + '"><td>' + (p.id === NET.host ? '★' : '') + '</td><td>' + flagHTML(TEAMS[p.team]) + netEsc(p.name) + (p.id === NET.id ? ' ' + loc('net.you') : '') + '</td><td class="g">' + TEAMS[p.team].name + '</td><td class="t">' + (p.lobby ? loc('net.stReady') : p.racing ? loc('net.stRacing') : loc('net.stResults')) + '</td></tr>').join('');
+    const chips = TEAMS.map((tt, k) => '<button class="tchip' + (k === me.team ? ' on' : '') + '" data-nt="' + k + '"' + (taken.has(k) ? ' disabled title="' + loc('net.taken') + '"' : '') + ' aria-label="' + tt.name + '"><i style="background:' + css(tt.a) + '"></i><i style="background:' + css(tt.b) + '"></i></button>').join('');
     const seg = (key, opts, vals) => '<div class="seg">' + opts.map((o, k) => '<button data-nc="' + key + '" data-v="' + vals[k] + '" class="' + (cfg[key] === vals[k] ? 'on' : '') + '"' + (host ? '' : ' disabled') + '>' + o + '</button>').join('') + '</div>';
     const tracks = '<div class="seg wrapseg">' + TRACKS.map(t => '<button data-nc="track" data-v="' + t.id + '" class="' + (cfg.track === t.id ? 'on' : '') + '"' + (host ? '' : ' disabled') + '>' + ({ valle: 'Parco', riva: 'Monte Riva', dune: 'Dune Bay', neon: 'Neon Bay' }[t.id] || t.name) + '</button>').join('') + '</div>';
     const ready = NET.players.filter(p => p.lobby).length, addrs = netAddrs();
-    const invite = '<div class="panel col lan-invite"><div><b>' + (host ? 'Invita gli amici' : 'Indirizzo della partita') + '</b><span>Sulla stessa rete Wi-Fi aprono nel browser:</span></div>' +
-      (addrs.length ? addrs.map((a, k) => '<div class="nrow"><code class="addr">' + netEsc(a) + '</code><button class="btn sm" data-copy="' + k + '">Copia</button></div>').join('') : '<p class="note">…</p>') + '</div>';
+    const invite = '<div class="panel col lan-invite"><div><b>' + (host ? loc('net.invite') : loc('net.addr')) + '</b><span>' + loc('net.inviteHint') + '</span></div>' +
+      (addrs.length ? addrs.map((a, k) => '<div class="nrow"><code class="addr">' + netEsc(a) + '</code><button class="btn sm" data-copy="' + k + '">' + loc('net.copy') + '</button></div>').join('') : '<p class="note">…</p>') + '</div>';
     body = invite + '<div class="res"><div style="display:flex;flex-direction:column;gap:10px">' +
-      '<div class="panel opt col"><div><b>Il tuo nome</b><span>Visto dagli altri piloti</span></div><div class="nrow"><input id="n-name" class="inp" maxlength="20" value="' + netEsc(NET.myName || S.name || '') + '"><button class="btn sm" id="n-dice" title="Un altro nome di fantasia" aria-label="Un altro nome di fantasia">🎲</button></div></div>' +
-      '<div class="panel opt col"><div><b>Circuito</b><span>' + (host ? 'Scegli tu: sei l\'host' : 'Lo sceglie l\'host') + '</span></div>' + tracks + '</div>' +
-      '<div class="panel opt"><div><b>Benzina e gomme</b><span>Pit stop; gara di ' + SIM_LAPS + ' giri</span></div>' + seg('sim', ['Off', 'On'], [0, 1]) + '</div>' +
-      (cfg.sim ? '' : '<div class="panel opt"><div><b>Giri</b></div>' + seg('laps', ['3', '5', '8', '10'], [3, 5, 8, 10]) + '</div>') +
-      '<div class="panel opt"><div><b>Avversari IA</b><span>Riempiono i posti fino a ' + TEAMS.length + '</span></div>' + seg('ai', ['No', 'Sì'], [0, 1]) + '</div>' +
-      '<div class="panel opt col"><div><b>Livello IA</b></div>' + seg('diff', DIFF.map(d => d.n), DIFF.map((d, k) => k)) + '</div>' +
-      '<div class="panel opt col"><div><b>La tua scuderia</b><span>' + TEAMS[me.team].name + '</span></div><div class="chips">' + chips + '</div></div>' +
-      '</div><div class="panel side"><h3>Lobby · ' + NET.players.length + '/' + TEAMS.length + ' piloti</h3><table class="board">' + list + '</table>' +
-      '<p class="note">' + (host ? (ready > 1 || cfg.ai ? 'Avvia quando ci sono tutti. Chi è nei risultati entra alla gara successiva.' : 'Aspetta almeno un altro pilota o attiva l\'IA.') : 'In attesa che l\'host avvii la gara…') + '</p></div></div>' +
-      '<div class="acts">' + (host ? '<button class="btn go" id="n-start"' + (ready > 1 || cfg.ai ? '' : ' disabled') + '>Avvia la gara</button>' : '') + '<button class="btn" id="n-leave">Esci dalla lobby</button></div>';
+      '<div class="panel opt col"><div><b>' + loc('net.yourName') + '</b><span>' + loc('net.seenBy') + '</span></div><div class="nrow"><input id="n-name" class="inp" maxlength="20" value="' + netEsc(NET.myName || S.name || '') + '">' + diceBtn + '</div></div>' +
+      '<div class="panel opt col"><div><b>' + loc('net.track') + '</b><span>' + (host ? loc('net.trackHost') : loc('net.trackGuest')) + '</span></div>' + tracks + '</div>' +
+      '<div class="panel opt"><div><b>' + loc('net.sim') + '</b><span>' + loc('net.simHint', { n: SIM_LAPS }) + '</span></div>' + seg('sim', ['Off', 'On'], [0, 1]) + '</div>' +
+      (cfg.sim ? '' : '<div class="panel opt"><div><b>' + loc('net.laps') + '</b></div>' + seg('laps', ['3', '5', '8', '10'], [3, 5, 8, 10]) + '</div>') +
+      '<div class="panel opt"><div><b>' + loc('net.ai') + '</b><span>' + loc('net.aiHint', { n: TEAMS.length }) + '</span></div>' + seg('ai', [loc('net.no'), loc('net.yes')], [0, 1]) + '</div>' +
+      '<div class="panel opt col"><div><b>' + loc('net.aiLevel') + '</b></div>' + seg('diff', DIFF.map(d => d.n), DIFF.map((d, k) => k)) + '</div>' +
+      '<div class="panel opt col"><div><b>' + loc('net.team') + '</b><span>' + TEAMS[me.team].name + '</span></div><div class="chips">' + chips + '</div></div>' +
+      '</div><div class="panel side"><h3>' + loc('net.lobby', { n: NET.players.length, max: TEAMS.length }) + '</h3><table class="board">' + list + '</table>' +
+      '<p class="note">' + (host ? (ready > 1 || cfg.ai ? loc('net.hostNote') : loc('net.waitOne')) : loc('net.waitHost')) + '</p></div></div>' +
+      '<div class="acts">' + (host ? '<button class="btn go" id="n-start"' + (ready > 1 || cfg.ai ? '' : ' disabled') + '>' + loc('net.start') + '</button>' : '') + '<button class="btn" id="n-leave">' + loc('net.leave') + '</button></div>';
   }
-  const s = screen(bar('Multigiocatore LAN', 'netBack') + '<div class="scroll"><div class="wrap">' + body + '</div></div>');
+  const s = screen(bar(loc('net.title'), 'netBack') + '<div class="scroll"><div class="wrap">' + body + '</div></div>');
   const keepName = () => { const n = $('n-name'); if (!n) return; const v = n.value.trim().slice(0, 20); if (v && v !== S.name) { S.name = v; S.nameAuto = 0; save(); } };
   const nm = $('n-name');
-  if (nm) { nm.onchange = () => { keepName(); if (NET.id) netSend({ t: 'name', name: S.name, auto: 0 }); }; nm.onblur = () => { if (NET.dirty) { NET.dirty = false; setTimeout(showNet, 0); } }; nm.onkeydown = e => { if (e.key === 'Enter') nm.blur(); }; }
-  const dice = $('n-dice'); if (dice) dice.onclick = () => { beep(660, .05, .04); S.name = funName(S.name); S.nameAuto = 1; save(); if (NET.id) netSend({ t: 'name', name: S.name, auto: 1 }); else $('n-name').value = S.name; };
+  if (nm) { nm.onchange = () => { keepName(); if (NET.id) netSend({ t: 'name', name: S.name, auto: 0, names: locl('net.funNames') }); }; nm.onblur = () => { if (NET.dirty) { NET.dirty = false; setTimeout(showNet, 0); } }; nm.onkeydown = e => { if (e.key === 'Enter') nm.blur(); }; }
+  const dice = $('n-dice'); if (dice) dice.onclick = () => { beep(660, .05, .04); S.name = funName(S.name); S.nameAuto = 1; save(); if (NET.id) netSend({ t: 'name', name: S.name, auto: 1, names: locl('net.funNames') }); else $('n-name').value = S.name; };
   s.querySelectorAll('[data-lm]').forEach(b => b.onclick = () => { beep(660, .05, .04); NET.err = ''; NET.mode = b.dataset.lm; showNet(); });
   const connect = url => { audioInit(); keepName(); NET.err = ''; netConnect(url); };
   const cr = $('n-create'); if (cr) cr.onclick = () => connect(netDefaultUrl());
@@ -239,11 +239,11 @@ function showNet() {
   const op = $('n-open'); if (op) op.onclick = () => { keepName(); location.href = 'http://localhost:' + NET_PORT + '/?lan=create'; };
   const rt = $('n-retry'); if (rt) rt.onclick = () => { NET.err = ''; netHome('create'); };
   const join = async host => {
-    host = netHost(host); if (!host) { NET.err = 'Scrivi l\'indirizzo della partita'; showNet(); return; }
+    host = netHost(host); if (!host) { NET.err = ['net.err.noAddr']; showNet(); return; }
     keepName(); S.server = host; save(); NET.err = ''; NET.state = 'connecting'; NET.url = 'ws://' + host + '/ws'; showNet();
     const j = await netProbe(host); NET.state = 'off';
-    if (!j) { NET.err = 'Nessuna partita a ' + host + ': controlla l\'indirizzo e che il PC sia sulla stessa rete.'; showNet(); return; }
-    if (j.players >= j.max) { NET.err = 'Partita piena (' + j.max + ' piloti).'; showNet(); return; }
+    if (!j) { NET.err = ['net.err.noGame', { host }]; showNet(); return; }
+    if (j.players >= j.max) { NET.err = ['net.err.gameFull', { max: j.max }]; showNet(); return; }
     netRemember(host); connect(netDefaultUrl());
   };
   const jn = $('n-join'); if (jn) jn.onclick = () => join($('n-url').value);

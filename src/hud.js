@@ -26,38 +26,38 @@ function updateHUD() {
   const rt = raceTime();
   if (g.mode === 'quali') {
     const prov = isFinite(p.best) ? qualiProv(g, p.best) : 0;
-    setHTML(hud.pos, prov ? 'P' + prov + '<small>/' + TEAMS.length + '</small>' : '<small>Qualifica</small>');
-    hud.lapn.previousElementSibling.textContent = 'Giro';
-    setText(hud.lapn, p.lap < 1 ? 'Lancio' : p.fin ? 'Box' : Math.min(p.lap, QUALI_LAPS) + '/' + QUALI_LAPS);
+    setHTML(hud.pos, prov ? 'P' + prov + '<small>/' + TEAMS.length + '</small>' : '<small>' + loc('hud.quali') + '</small>');
+    hud.lapn.previousElementSibling.textContent = loc('hud.lap');
+    setText(hud.lapn, p.lap < 1 ? loc('hud.outLap') : p.fin ? loc('hud.box') : Math.min(p.lap, QUALI_LAPS) + '/' + QUALI_LAPS);
     const el = p.lap >= 1 && !p.fin ? rt - p.lapStart : 0;
     setText(hud.time, fmtTime(p.fin ? p.best : el));
-    setText(hud.sub, p.lap < 1 ? 'Supera il traguardo · pole ' + fmtTime(qualiPole(g)) : 'Pole ' + fmtTime(qualiPole(g)) + (p.last != null ? ' · ultimo ' + fmtTime(p.last) : ''));
+    setText(hud.sub, p.lap < 1 ? loc('hud.qStart', { t: fmtTime(qualiPole(g)) }) : p.last != null ? loc('hud.qPoleLast', { t: fmtTime(qualiPole(g)), last: fmtTime(p.last) }) : loc('hud.qPole', { t: fmtTime(qualiPole(g)) }));
     let dl = null;
     if (p.lap >= 1 && !p.fin && g.bestTrace && g.bestTrace[p.idx] >= 0) dl = el - g.bestTrace[p.idx];
-    if (p.invalid && p.lap >= 1 && !p.fin) { hud.delta.hidden = false; hud.delta.className = 'inv'; setText(hud.delta, 'Non valido'); }
+    if (p.invalid && p.lap >= 1 && !p.fin) { hud.delta.hidden = false; hud.delta.className = 'inv'; setText(hud.delta, loc('hud.invalid')); }
     else if (dl != null) { hud.delta.hidden = false; hud.delta.className = dl <= 0 ? 'good' : 'bad'; setText(hud.delta, fmtDelta(dl)); }
     else hud.delta.hidden = true;
   } else if (g.mode === 'tt') {
-    setHTML(hud.pos, p.lap >= 1 ? '<small>Giro</small> ' + p.lap : '<small>Lancio</small>');
+    setHTML(hud.pos, p.lap >= 1 ? '<small>' + loc('hud.lap') + '</small> ' + p.lap : '<small>' + loc('hud.outLap') + '</small>');
     setText(hud.lapn, fmtTime(S.best[tr.def.id]));
-    hud.lapn.previousElementSibling.textContent = 'Record';
+    hud.lapn.previousElementSibling.textContent = loc('hud.record');
     const el = p.lap >= 1 ? rt - p.lapStart : 0;
     setText(hud.time, fmtTime(el));
-    setText(hud.sub, p.last != null ? 'Ultimo ' + fmtTime(p.last) : (p.lap < 1 ? 'Supera il traguardo' : ''));
+    setText(hud.sub, p.last != null ? loc('hud.last', { t: fmtTime(p.last) }) : (p.lap < 1 ? loc('hud.cross') : ''));
     let dl = null;
     if (p.lap >= 1 && g.bestTrace && g.bestTrace[p.idx] >= 0) dl = el - g.bestTrace[p.idx];
-    if (p.invalid && p.lap >= 1) { hud.delta.hidden = false; hud.delta.className = 'inv'; setText(hud.delta, 'Non valido'); }
+    if (p.invalid && p.lap >= 1) { hud.delta.hidden = false; hud.delta.className = 'inv'; setText(hud.delta, loc('hud.invalid')); }
     else if (dl != null) { hud.delta.hidden = false; hud.delta.className = dl <= 0 ? 'good' : 'bad'; setText(hud.delta, fmtDelta(dl)); }
     else hud.delta.hidden = true;
   } else {
     const st = standings(), pos = st.indexOf(p) + 1;
     setHTML(hud.pos, 'P' + pos + '<small>/' + g.cars.length + '</small>');
-    hud.lapn.previousElementSibling.textContent = 'Giro';
+    hud.lapn.previousElementSibling.textContent = loc('hud.lap');
     setText(hud.lapn, Math.min(g.laps, Math.max(1, p.lap)) + '/' + g.laps);
     setText(hud.time, fmtTime(rt));
-    let sub = 'Migliore ' + fmtTime(p.best);
-    if (pos > 1 && g.phase === 'run') { const a = st[pos - 2], gap = (a.prog - p.prog) / Math.max(120, sp); sub = 'Distacco ' + (gap < 60 ? '+' + gap.toFixed(1) : '') + ' · ' + drvName(a).split(' ').pop(); }
-    else if (pos === 1 && st[1] && g.phase === 'run') { const b = st[1], gap = (p.prog - b.prog) / Math.max(120, Math.hypot(b.vx, b.vy)); sub = 'Vantaggio ' + gap.toFixed(1) + ' s'; }
+    let sub = loc('hud.best', { t: fmtTime(p.best) });
+    if (pos > 1 && g.phase === 'run') { const a = st[pos - 2], gap = (a.prog - p.prog) / Math.max(120, sp); sub = loc('hud.gap', { gap: gap < 60 ? '+' + gap.toFixed(1) : '', drv: drvName(a).split(' ').pop() }); }
+    else if (pos === 1 && st[1] && g.phase === 'run') { const b = st[1], gap = (p.prog - b.prog) / Math.max(120, Math.hypot(b.vx, b.vy)); sub = loc('hud.lead', { gap: gap.toFixed(1) }); }
     setText(hud.sub, sub);
     hud.delta.hidden = true;
   }
@@ -69,10 +69,10 @@ function updateHUD() {
       const d = ((c.i - p.idx + N) % N) * tr.sp;
       if (d > 0 && d < 520 && c.v < VTOP * .82) {
         const r = c.v / VTOP, sev = r < .38 ? 3 : r < .55 ? 2 : r < .7 ? 1 : 0;
-        const names = ['Veloce', 'Media', 'Lenta', 'Tornante'], cols = ['#46d98a', '#ffd23f', '#ff8a2a', '#ff5a5a'];
+        const names = locl('hud.corners'), cols = ['#46d98a', '#ffd23f', '#ff8a2a', '#ff5a5a'];
         const gearS = Math.min(8, 1 + Math.floor(c.v / VTOP * 8));
         hud.corner.style.setProperty('--c', cols[sev]);
-        setHTML(hud.corner, cornerSvg(c.dir, sev) + '<div>' + names[sev] + ' ' + gearS + 'ª<small>' + Math.round(d * MPX / 10) * 10 + ' m</small></div>');
+        setHTML(hud.corner, cornerSvg(c.dir, sev) + '<div>' + loc('hud.corner', { name: names[sev], g: gearS }) + '<small>' + Math.round(d * MPX / 10) * 10 + ' m</small></div>');
         shown = true; break;
       }
     }
@@ -92,7 +92,7 @@ function updateHUD() {
   hud.tdrs.hidden = !man; if (man) { if (hud.tdrs.className !== 'tb ' + ds) hud.tdrs.className = 'tb ' + ds; setText(hud.tdrsN, n || '∞'); }
   $('h-tr').classList.toggle('drs', ds === 'on');
   if (g.phase === 'count') { hud.count.hidden = false; hud.count.className = ''; setText(hud.count, String(Math.max(1, g.countN))); }
-  else if (g.goT > 0) { hud.count.hidden = false; hud.count.className = 'go'; setText(hud.count, 'Via!'); }
+  else if (g.goT > 0) { hud.count.hidden = false; hud.count.className = 'go'; setText(hud.count, loc('hud.go')); }
   else hud.count.hidden = true;
   hud.wrong.hidden = !(p.wrongT > .8);
   // minimap

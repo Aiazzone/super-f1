@@ -16,5 +16,5 @@ function canInstall() { return !isStandalone() && (PWA.can || isIOS() || (window
 function isIOS() { return /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
 async function installApp() {
   if (PWA.prompt) { PWA.prompt.prompt(); try { await PWA.prompt.userChoice; } catch (e) { } PWA.prompt = null; PWA.can = false; return; }
-  toast(isIOS() ? 'Safari: tocca Condividi, poi "Aggiungi alla schermata Home"' : 'Menu del browser → "Installa app" o "Aggiungi a schermata Home"');
+  toast(isIOS() ? loc('pwa.ios') : loc('pwa.other'));
 }

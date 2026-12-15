@@ -56,8 +56,8 @@ function simLap(c) { // called when the car crosses the line
   c.fuelUse = 0; c.wantPit = false;
   if (c.player && !c.fin && G.sim && c.lap <= G.laps) {
     const left = lapsLeft(c), can = c.fuel / fuelPerLap(c);
-    if (can < left - .15 && can < 1.8) { toast('Benzina per ' + can.toFixed(1).replace('.', ',') + ' giri: rientra ai box', 'purple'); radioSay('box'); }
-    else if (c.tyre < 30 && left > 1.2) { toast('Gomme consumate: rientra ai box', 'purple'); radioSay('box'); }
+    if (can < left - .15 && can < 1.8) { toast(loc('sim.fuelBox', { n: dec(can, 1) }), 'purple'); radioSay('box'); }
+    else if (c.tyre < 30 && left > 1.2) { toast(loc('sim.tyresBox'), 'purple'); radioSay('box'); }
   }
 }
 function simUpdate(c, dt, tr) {
@@ -70,7 +70,7 @@ function simUpdate(c, dt, tr) {
   if (c.inPit && !c.pit && c.lap >= 1) {
     const k = Math.max(0, TEAMS.indexOf(c.team));
     c.pit = { phase: 'in', t: 0, q: tr.pit.slots[k], dur: 0, add: 0 };
-    if (c.player) toast('Pit lane · limitatore ' + Math.round(PIT_V * (S.units ? .621 : 1)) + (S.units ? ' mph' : ' km/h'));
+    if (c.player) toast(loc('sim.pitToast', { v: Math.round(PIT_V * (S.units ? .621 : 1)) + (S.units ? ' mph' : ' km/h') }));
     else pitNews(c);
   }
   if (c.pit && c.pit.phase === 'out' && !c.inPit) { c.pit = null; c.pitDone = c.lap; }
@@ -125,7 +125,7 @@ function pitNews(c) {
   const p = G.player; if (!p || G.demo) return;
   const st = standings(), k = st.indexOf(c), kp = st.indexOf(p);
   if (k !== 0 && Math.abs(k - kp) > 2) return;
-  if (toastT <= 0) toast(drvName(c).split(' ').pop() + ' (P' + (k + 1) + ') ai box', 'purple');
+  if (toastT <= 0) toast(loc('sim.rivalPits', { name: drvName(c).split(' ').pop(), p: k + 1 }), 'purple');
   if (!BOARD.on) boardShow(5);
 }
 // ---- driving inside the pit lane ----
@@ -199,12 +199,12 @@ function simHUD(p) {
   $('f-bar').style.width = p.fuel.toFixed(1) + '%';
   $('f-bar').style.background = p.fuel < 12 ? '#ff3a3a' : low ? '#ffb020' : '#3ad07a';
   setText($('f-txt'), Math.round(p.fuel) + '%');
-  setText($('f-sub'), p.fuel <= 0 ? 'Riserva!' : can.toFixed(1).replace('.', ',') + ' giri');
+  setText($('f-sub'), p.fuel <= 0 ? loc('sim.reserve') : loc('sim.fuelLaps', { n: dec(can, 1) }));
   $('h-fuel').classList.toggle('warn', low);
   $('t-bar').style.width = p.tyre.toFixed(1) + '%';
   $('t-bar').style.background = p.tyre > 55 ? '#3ad07a' : p.tyre > 30 ? '#ffd23f' : '#ff3a3a';
   setText($('t-txt'), Math.round(p.tyre) + '%');
-  setText($('t-sub'), 'Aderenza ' + Math.round(simGrip(p) * 100) + '%');
+  setText($('t-sub'), loc('sim.grip', { n: Math.round(simGrip(p) * 100) }));
   $('h-tyre').classList.toggle('warn', p.tyre < 30);
   }
   // pit status
@@ -216,12 +216,12 @@ function simHUD(p) {
   if (P.phase === 'stop') {
     const k = Math.min(1, P.t / P.dur);
     const tyresDone = P.t >= TYRE_T;
-    setHTML(ps, '<b>Pit stop</b>' + (sim ? '<span>' + (tyresDone ? '✔ Gomme nuove' : 'Cambio gomme…') + '</span>' : '') + (G.dmg ? '<span>' + (tyresDone ? '✔ Vettura riparata' : 'Riparazione…') + '</span>' : '') + (sim ? '<span>Benzina +' + Math.round(P.fuelIn) + '% di ' + Math.round(P.add) + '%</span>' : '') + '<i class="pbar"><i style="width:' + Math.round(k * 100) + '%"></i></i><span class="pt">' + Math.max(0, P.dur - P.t).toFixed(1).replace('.', ',') + ' s</span>');
+    setHTML(ps, '<b>' + loc('sim.pitStop') + '</b>' + (sim ? '<span>' + loc(tyresDone ? 'sim.tyresDone' : 'sim.tyresWork') + '</span>' : '') + (G.dmg ? '<span>' + loc(tyresDone ? 'sim.repairDone' : 'sim.repairWork') + '</span>' : '') + (sim ? '<span>' + loc('sim.fuelIn', { a: Math.round(P.fuelIn), b: Math.round(P.add) }) + '</span>' : '') + '<i class="pbar"><i style="width:' + Math.round(k * 100) + '%"></i></i><span class="pt">' + dec(Math.max(0, P.dur - P.t), 1) + ' s</span>');
     const m = $('h-pitmsg'), ready = P.t >= TYRE_T + .3;
     m.hidden = false; m.className = ready ? 'go' : '';
-    const key = $('touch').hidden ? 'Accelera' : 'Gas';
-    setHTML(m, ready ? (P.early ? 'Rilascia e premi di nuovo <b>' + key + '</b> per ripartire' : (sim ? 'Premi <b>' + key + '</b> per interrompere il rifornimento <br>e tornare in pista' : 'Pronta: premi <b>' + key + '</b> per ripartire')) : sim ? 'Cambio gomme in corso…' : 'Riparazione in corso…');
-  } else setHTML(ps, '<b>Pit lane</b><span>Limitatore ' + Math.round(PIT_V * (S.units ? .621 : 1)) + (S.units ? ' mph' : ' km/h') + '</span>' + (P.phase === 'out' ? '<span>' + (P.cut ? 'Rifornimento interrotto: +' + Math.round(P.fuelIn) + '%' : 'Via libera!') + '</span>' : '<span>Box ' + p.team.name + '</span>'));
+    const key = loc($('touch').hidden ? 'sim.keyThrottle' : 'sim.keyGas');
+    setHTML(m, ready ? loc(P.early ? 'sim.msgRelease' : sim ? 'sim.msgStopFuel' : 'sim.msgReady', { key }) : loc(sim ? 'sim.msgTyres' : 'sim.msgRepair'));
+  } else setHTML(ps, '<b>' + loc('sim.pitLane') + '</b><span>' + loc('sim.limiter', { v: Math.round(PIT_V * (S.units ? .621 : 1)) + (S.units ? ' mph' : ' km/h') }) + '</span>' + (P.phase === 'out' ? '<span>' + (P.cut ? loc('sim.fuelCut', { n: Math.round(P.fuelIn) }) : loc('sim.goGo')) + '</span>' : '<span>' + loc('sim.boxOf', { team: p.team.name }) + '</span>'));
 }
 // ---- pit crews: six people per box, tiny pixel figures ----
 // idle in a row in front of the garage; when their car arrives they take position
@@ -285,5 +285,5 @@ function boxSign(p) {
     else { const di = ((pit.i0 - p.idx) % tr.n + tr.n) % tr.n; m = di * tr.sp * MPX; show = m <= 420; }
   }
   if (el.hidden === show) el.hidden = !show;
-  if (show) { setText($('bx-m'), m < 5 ? 'Entra ora' : Math.round(m / 10) * 10 + ' m'); el.classList.toggle('flip', m < 60 && (performance.now() / 260 | 0) % 2 === 0); }   // flashes when it is time to turn in
+  if (show) { setText($('bx-m'), m < 5 ? loc('sim.enterNow') : Math.round(m / 10) * 10 + ' m'); el.classList.toggle('flip', m < 60 && (performance.now() / 260 | 0) % 2 === 0); }   // flashes when it is time to turn in
 }

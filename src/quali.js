@@ -29,11 +29,11 @@ function qualiProv(g, t) { return 1 + g.qai.filter(q => q.t < t).length; }
 // a timed lap is over
 function qualiLap(c, lt, valid) {
   const g = G;
-  if (!valid) { toast('Non valido ' + fmtTime(lt)); return; }
+  if (!valid) { toast(loc('quali.invalid', { t: fmtTime(lt) })); return; }
   const best = lt <= c.best, pos = qualiProv(g, c.best);
   if (best) g.bestTrace = g.trace.slice();
-  if (best && pos === 1) { toast('Pole provvisoria ' + fmtTime(lt), 'purple'); radioSay('pole', lt); }
-  else toast((best ? 'P' + pos + ' · ' : 'Giro ') + fmtTime(lt), best && pos <= 3 ? 'purple' : '');
+  if (best && pos === 1) { toast(loc('quali.pole', { t: fmtTime(lt) }), 'purple'); radioSay('pole', lt); }
+  else toast(best ? 'P' + pos + ' · ' + fmtTime(lt) : loc('quali.lap', { t: fmtTime(lt) }), best && pos <= 3 ? 'purple' : '');
 }
 // after the last timed lap: the car drives back by itself (AI), then the times
 function qualiEnd(c) { c.fin = true; c.finT = raceTime(); G.doneT = 0; }
@@ -48,15 +48,15 @@ function showQualiResults() {
   const rows = qualiGrid(g), pos = rows.findIndex(r => r.me) + 1, pole = rows[0].t;
   g.qnext = { mode: g.opts.mode, track: tr.def.id, grid: rows.map(r => r.k), wx: g.wet, qpos: pos };
   const body = rows.map((r, k) => {
-    const t = TEAMS[r.k], time = isFinite(r.t) ? (k === 0 ? fmtTime(r.t) : '+' + (r.t - pole).toFixed(3).replace('.', ',')) : 'Nessun tempo';
-    return '<tr class="' + (r.me ? 'you' : '') + '"><td>' + (k + 1) + '</td><td>' + flagHTML(t) + (r.me ? 'Tu' : t.drv) + '</td><td class="g">' + t.name + '</td><td class="t">' + time + '</td></tr>';
+    const t = TEAMS[r.k], time = isFinite(r.t) ? (k === 0 ? fmtTime(r.t) : '+' + dec(r.t - pole, 3)) : loc('quali.noTime');
+    return '<tr class="' + (r.me ? 'you' : '') + '"><td>' + (k + 1) + '</td><td>' + flagHTML(t) + (r.me ? loc('ui.you') : t.drv) + '</td><td class="g">' + t.name + '</td><td class="t">' + time + '</td></tr>';
   }).join('');
-  const me = rows[pos - 1], chip = pos === 1 ? '<span class="chip gold">Pole position</span>' : pos === 2 ? '<span class="chip silver">Prima fila</span>' : '';
-  const sub = isFinite(me.t) ? chip + '<span>' + fmtTime(me.t) + '</span>' + (pos > 1 ? '<span>+' + (me.t - pole).toFixed(3).replace('.', ',') + ' dalla pole</span>' : '') : '<span>Nessun giro valido: parti ultimo</span>';
-  screen(bar('Qualifiche · ' + tr.def.name, 'title') + '<div class="scroll"><div class="wrap"><div class="res"><div style="display:flex;flex-direction:column;gap:12px"><div class="plate rtime"><div class="pix">Qualifiche' + (g.wet ? ' · ' + wetLabel(g.wet) : '') + ' · ' + TEAMS[S.team].name + '</div><div class="big">P' + pos + '</div><div class="sub">' + sub + '</div></div>' +
-    '<p class="note">Si parte in quest\'ordine. ' + (g.wet ? 'La pioggia resta anche in gara.' : 'Il meteo resta lo stesso in gara.') + '</p></div>' +
-    '<div class="panel side"><h3>Griglia di partenza</h3><table class="board">' + body + '</table></div></div>' +
-    '<div class="acts"><button class="btn go" data-a="qgo">Via alla gara</button><button class="btn" data-a="qagain">Ripeti qualifiche</button><button class="btn" data-a="title">Menu</button></div></div></div>');
+  const me = rows[pos - 1], chip = pos === 1 ? '<span class="chip gold">' + loc('quali.poleChip') + '</span>' : pos === 2 ? '<span class="chip silver">' + loc('quali.front') + '</span>' : '';
+  const sub = isFinite(me.t) ? chip + '<span>' + fmtTime(me.t) + '</span>' + (pos > 1 ? '<span>' + loc('quali.gap', { gap: '+' + dec(me.t - pole, 3) }) + '</span>' : '') : '<span>' + loc('quali.none') + '</span>';
+  screen(bar(loc('quali.title', { track: tr.def.name }), 'title') + '<div class="scroll"><div class="wrap"><div class="res"><div style="display:flex;flex-direction:column;gap:12px"><div class="plate rtime"><div class="pix">' + loc('quali.name') + (g.wet ? ' · ' + wetLabel(g.wet) : '') + ' · ' + TEAMS[S.team].name + '</div><div class="big">P' + pos + '</div><div class="sub">' + sub + '</div></div>' +
+    '<p class="note">' + loc('quali.order') + ' ' + (g.wet ? loc('quali.rain') : loc('quali.dry')) + '</p></div>' +
+    '<div class="panel side"><h3>' + loc('quali.grid') + '</h3><table class="board">' + body + '</table></div></div>' +
+    '<div class="acts"><button class="btn go" data-a="qgo">' + loc('quali.go') + '</button><button class="btn" data-a="qagain">' + loc('quali.again') + '</button><button class="btn" data-a="title">' + loc('ui.menu') + '</button></div></div></div>');
   g.phase = 'done';
   if (pos === 1) { beep(784, .12, .06, 'square'); setTimeout(() => beep(1046, .25, .06, 'square'), 130); }
 }

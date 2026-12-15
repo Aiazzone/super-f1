@@ -136,7 +136,7 @@ function step(dt) {
   const p = g.player;
   if (p && running) {
     // track limits
-    if (Math.abs(p.lat) > tr.tw / 2 + 10) { p.offT += dt; if (p.offT > .15 && !p.invalid && g.mode === 'tt' && p.lap >= 1 && !p.fin) { p.invalid = true; toast('Giro non valido'); } } else p.offT = 0;
+    if (Math.abs(p.lat) > tr.tw / 2 + 10) { p.offT += dt; if (p.offT > .15 && !p.invalid && g.mode === 'tt' && p.lap >= 1 && !p.fin) { p.invalid = true; toast(loc('game.invalidLap')); } } else p.offT = 0;
     // wrong way
     const sp = Math.hypot(p.vx, p.vy), dir = p.vx * g.tr.tx[p.idx] + p.vy * g.tr.ty[p.idx];
     if (dir < -15 && sp > 20) p.wrongT += dt; else p.wrongT = Math.max(0, p.wrongT - dt * 2);
@@ -162,19 +162,19 @@ function onPlayerLap(c, lt, valid) {
       S.best[id] = lt; const m = medalFor(tr, lt); if (m > (S.medals[id] || 0)) S.medals[id] = m;
       const flat = g.rec.slice(); if (flat.length < 30000) { S.ghost[id] = { t: lt, team: S.team, f: flat }; }
       g.ghost = S.ghost[id]; g.bestTrace = g.trace.slice(); save();
-      toast('Record! ' + fmtTime(lt), 'purple'); radioSay('rec', lt);
-    } else toast((valid ? 'Giro ' : 'Non valido ') + fmtTime(lt));
+      toast(loc('game.record', { t: fmtTime(lt) }), 'purple'); radioSay('rec', lt);
+    } else toast(loc(valid ? 'game.lap' : 'game.lapInvalid', { t: fmtTime(lt) }));
     if (valid && !g.ghost && lt <= c.best) g.bestTrace = g.trace.slice();
   } else {
     const fast = Math.min(...g.cars.map(o => o.best));
-    if (valid && lt <= fast) { toast('Giro veloce ' + fmtTime(lt), 'purple'); if (c.lap >= 2 && c.lap < g.laps) radioSay('fast', lt); } else toast('Giro ' + fmtTime(lt));
+    if (valid && lt <= fast) { toast(loc('game.fastLap', { t: fmtTime(lt) }), 'purple'); if (c.lap >= 2 && c.lap < g.laps) radioSay('fast', lt); } else toast(loc('game.lap', { t: fmtTime(lt) }));
   }
 }
 function medalFor(tr, t) { if (!tr.ref) return 0; return t <= tr.ref * 1.015 ? 3 : t <= tr.ref * 1.07 ? 2 : t <= tr.ref * 1.15 ? 1 : 0; }
 function playerFinished() {
   G.doneT = 0;
   const pos = standings().indexOf(G.player) + 1;
-  if (pos >= 1 && pos <= 3) G.podium = celebrate(pos, null, (pos === 1 ? 'Vince ' : 'Podio per ') + TEAMS[S.team].name + ' · ' + G.tr.def.name);
+  if (pos >= 1 && pos <= 3) G.podium = celebrate(pos, null, loc(pos === 1 ? 'game.win' : 'game.podium', { team: TEAMS[S.team].name, track: G.tr.def.name }));
 }
 // reference lap for medals: one ideal AI car on its own
 function refLap(tr) {

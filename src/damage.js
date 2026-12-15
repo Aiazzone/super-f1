@@ -6,18 +6,7 @@
 // seconds the team principal says something to cheer you up; then the results.
 // Not in LAN, time trial or qualifying.
 const DMG = { smoke: [] };
-const RADIO_CRASH = [
-  'Tranquillo, l\'importante è che tu stia bene.',
-  'Peccato, eri veloce. La prossima la vinciamo noi.',
-  'Non è colpa tua, quel muro era messo male.',
-  'Stai bene? La macchina si ripara, tu sei insostituibile.',
-  'Capita anche ai campioni. Testa alla prossima gara.',
-  'I meccanici hanno già pronto il caffè. Torna al box.',
-  'Ok, respira. Oggi non era giornata.',
-  'Abbiamo visto il passo: la prossima volta si va sul podio.',
-  'Pazienza. Ne parliamo davanti a una pizza.',
-  'La macchina è da rifare, ma il pilota c\'è. Bravo comunque.'
-];
+const RADIO_CRASH = 'damage.crashRadio';   // key of the list of phrases (language files)
 function dmgSetup(g, opts) {
   g.dmg = !g.demo && !opts.net && (g.mode === 'race' || g.mode === 'champ') && !!S.dmg;
   g.pits = g.sim || g.dmg;
@@ -28,7 +17,7 @@ function dmgHit(c, amount) {
   if (!c.player) { c.hp = Math.max(15, c.hp - amount); return; }   // the AI never breaks down: it slows and goes to get repaired
   const was = c.hp; c.hp = Math.max(0, c.hp - amount);
   if (c.hp <= 0) { dmgCrash(c); return; }
-  if (was >= 40 && c.hp < 40) { toast('Vettura danneggiata: rientra ai box', 'red'); radioStop(); radioSay('box'); }
+  if (was >= 40 && c.hp < 40) { toast(loc('damage.hurt'), 'red'); radioStop(); radioSay('box'); }
 }
 function dmgCrash(c) {
   const g = G; c.out = true; c.outT = g.t; c.vx = c.vy = 0; c.thr = 0; c.brk = 1;
@@ -37,7 +26,7 @@ function dmgCrash(c) {
   haptic(400, 1, 1, true);
   for (let k = 0; k < 60; k++) { const a = Math.random() * TAU, s = 40 + Math.random() * 160; parts.push({ x: c.x, y: c.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, t: .3 + Math.random() * .6, c: ['#ffd23f', '#ff8a1f', '#e8202a', '#2a2a30'][k % 4] }); }
   for (let k = 0; k < 14; k++) DMG.smoke.push({ x: c.x + (Math.random() - .5) * 16, y: c.y + (Math.random() - .5) * 16, t: 0, life: 1.4 + Math.random() * 1.6, r: 4 + Math.random() * 5, fire: Math.random() < .5 });
-  toast('Vettura distrutta! Sei fuori dalla gara', 'red');
+  toast(loc('damage.destroyed'), 'red');
 }
 function dmgStep(g, dt) {
   const p = g.player;
@@ -68,6 +57,6 @@ function dmgHUD(p) {
   $('d-bar').style.width = hp.toFixed(1) + '%';
   $('d-bar').style.background = hp > 60 ? '#3ad07a' : hp > 30 ? '#ffb020' : '#ff3a3a';
   setText($('d-txt'), Math.round(hp) + '%');
-  setText($('d-sub'), p.out ? 'Distrutta' : hp >= 99 ? 'Integra' : hp > 60 ? 'Danni lievi' : hp > 30 ? 'Danni: vai ai box' : 'Danni gravi!');
+  setText($('d-sub'), loc(p.out ? 'damage.subOut' : hp >= 99 ? 'damage.subIntact' : hp > 60 ? 'damage.subLight' : hp > 30 ? 'damage.subBox' : 'damage.subHeavy'));
   el.classList.toggle('warn', hp <= 30);
 }

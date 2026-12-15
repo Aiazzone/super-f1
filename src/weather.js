@@ -6,7 +6,9 @@
 // (it brakes earlier and corners slower), and some traction at low speed.
 // On screen: a light veil of rain, drops on the camera lens that run down, spray behind the cars, a darker
 // sky; the sound of the rain under the engine.
-const WX = ['Sereno', 'Variabile', 'Pioggia'];
+// names resolved at read time (language files), so WX[i] and WX.map() keep working
+const WX = [];
+['clear', 'mixed', 'rain'].forEach((k, i) => Object.defineProperty(WX, i, { get() { return loc('weather.' + k); }, enumerable: true }));
 const WET_GRIP = .4;      // grip and braking lost in full rain
 const WET_TOP = .06;      // top speed lost in full rain (standing water, spray)
 function rollWeather() {
@@ -18,7 +20,7 @@ function rollWeather() {
 function wetK() { return G && G.wet ? 1 - WET_GRIP * G.wet : 1; }
 // traction at low speed: the rear wheels spin up on a wet track
 function wetTraction(vf) { return G && G.wet && vf < 150 ? 1 - .3 * G.wet * (1 - Math.max(0, vf) / 150) : 1; }
-function wetLabel(w) { return w ? (w > .85 ? 'Pioggia forte' : 'Pioggia') : 'Asciutto'; }
+function wetLabel(w) { return loc(w ? (w > .85 ? 'weather.heavyRain' : 'weather.rainLabel') : 'weather.dry'); }
 
 // ---- spray behind the cars (ground particles, drawn under the cars) ----
 function spray(c) {

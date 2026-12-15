@@ -1,8 +1,8 @@
 {
   "name": "Super F1",
   "short_name": "Super F1",
-  "description": "Corse di Formula 1 in pixel art viste dall'alto.",
-  "lang": "it",
+  "description": "Top-down pixel-art Formula racing.",
+  "lang": "en",
   "start_url": "./index.html",
   "scope": "./",
   "display": "fullscreen",

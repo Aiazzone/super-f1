@@ -36,37 +36,12 @@ function drawFace(g, k, mouth) {
   rect(3, 6, 2, 5, 0x22222a); rect(15, 6, 2, 5, 0x22222a); rect(3, 7, 2, 3, T.b); rect(15, 7, 2, 3, T.b); rect(5, 2, 10, 1, 0x22222a); px(4, 3, 0x22222a); px(15, 3, 0x22222a);
   px(15, 11, 0x22222a); px(14, 12, 0x22222a); px(13, 13, 0x22222a); px(12, 13, 0xd8262a);
 }
-const RADIO_FAST = [
-  'Giro veloce! Ottimo lavoro, continua così.',
-  'Fantastico, {t}! Sei il più veloce in pista.',
-  'Grande ritmo. Tieni questo passo.',
-  'Che giro! Al muretto sono tutti in piedi.',
-  'Perfetto. Le gomme stanno bene, puoi spingere ancora.',
-  'Giro tutto viola, bravissimo!',
-  'Sei il più veloce di tutti. Resta concentrato.',
-  'Bel giro, bel giro! Continua con questo ritmo.',
-  'Incredibile, {t}! Nessuno va forte come te.',
-  'Ottimo. Ora gestisci, niente rischi inutili.',
-  'Così si fa! Stai guadagnando su tutti.',
-  'Giro da pole position. Siamo fieri di te.',
-  'Questo è il passo giusto. Avanti così.',
-  'I dati sono perfetti, non cambiare niente.',
-  'Giro veloce in tasca. Bravissimo!',
-  'Hai trovato il limite. Restaci sopra.',
-  'Fenomenale. Tutta la squadra è con te.',
-  'Tempo fantastico, {t}. Continua a spingere.',
-  'Splendido! Curve pulite, frenate perfette.',
-  'Questo è un giro da campione.',
-  'Ottimo ritmo. Occhio ai cordoli e continua così.',
-  'Mamma mia che giro! Avanti così.',
-];
-const RADIO_BOX = ['Box, box! Rientra questo giro.', 'Box questo giro: benzina e gomme pronte.', 'Rientra ai box, ti aspettiamo.', 'Box, box, box! È il momento giusto.', 'Gomme finite, vieni dentro questo giro.'];
-const RADIO_REC = ['Nuovo record, {t}! Spettacolo.', 'Record della pista! {t}, giro perfetto.', 'Hai battuto il tuo record: {t}. Bravo!', 'Questo è il giro migliore di sempre. Continua così!'];
-const RADIO_POLE = ['Pole provvisoria! {t}, giro stupendo.', 'Sei in testa, {t}! Davanti a tutti.', 'Che giro, {t}! Per ora la pole è nostra.', 'Primo tempo! {t}. Al muretto applaudono.'];
+// the phrases live in the language files (lists): these are their keys
+const RADIO_FAST = 'radio.fast', RADIO_BOX = 'radio.box', RADIO_REC = 'radio.rec', RADIO_POLE = 'radio.pole';
 const RAD = { on: false, t: 0, dur: 0, text: '', syl: [], used: [], k: 0, end: 0, el: null, spec: null, face: null, tts: false };
-function speakTime(t) { const m = Math.floor(t / 60), s = t - m * 60, ss = Math.floor(s), cc = Math.round((s - ss) * 100); return (m ? m + ' minuto, ' : '') + ss + ' e ' + cc; }
+function speakTime(t) { const m = Math.floor(t / 60), s = t - m * 60, ss = Math.floor(s), cc = Math.round((s - ss) * 100), v = { m, s: ss, c: cc, c2: String(cc).padStart(2, '0') }; return m ? loc(m === 1 ? 'radio.spokenMin1' : 'radio.spokenMinN', v) : loc('radio.spokenSec', v); }
 function radioMsg(kind) {
-  const pool = kind === 'crash' ? RADIO_CRASH : kind === 'rec' ? RADIO_REC : kind === 'box' ? RADIO_BOX : kind === 'pole' ? RADIO_POLE : RADIO_FAST;
+  const pool = locl(kind === 'crash' ? RADIO_CRASH : kind === 'rec' ? RADIO_REC : kind === 'box' ? RADIO_BOX : kind === 'pole' ? RADIO_POLE : RADIO_FAST);
   let i, n = 0; do { i = Math.floor(Math.random() * pool.length); n++; } while (RAD.used.indexOf(pool[i]) >= 0 && n < 20);
   RAD.used.push(pool[i]); if (RAD.used.length > 12) RAD.used.shift();
   return pool[i];
@@ -84,7 +59,7 @@ function radioSay(kind, lt) {
   let t = .55; while (t < .55 + RAD.dur) { const d = .09 + Math.random() * .12; RAD.syl.push({ t0: t, t1: t + d, f: B.pitch * (.85 + Math.random() * .35), v: Math.floor(Math.random() * 4) }); t += d + (Math.random() < .18 ? .14 : .025); }
   RAD.end = t + .2;
   if (S.radio === 2 && window.speechSynthesis && S.audio) {
-    try { const u = new SpeechSynthesisUtterance(spoken); u.lang = 'it-IT'; u.rate = 1.08; u.pitch = B.pitch > 170 ? 1.15 : .9; const vs = speechSynthesis.getVoices().filter(v => /^it/i.test(v.lang)); if (vs.length) u.voice = vs[0]; u.onend = () => { RAD.ttsEnd = RAD.t; }; RAD.tts = true; RAD.ttsEnd = 0; setTimeout(() => { if (RAD.on) speechSynthesis.speak(u); }, 550); radioClick(); } catch (e) { RAD.tts = false; }
+    try { const u = new SpeechSynthesisUtterance(spoken); u.lang = langLocale(); u.rate = 1.08; u.pitch = B.pitch > 170 ? 1.15 : .9; const lc = langCode(), ll = langLocale().toLowerCase().replace('_', '-'), vs = speechSynthesis.getVoices().filter(v => (v.lang || '').toLowerCase().slice(0, 2) === lc), ve = vs.filter(v => v.lang.toLowerCase().replace('_', '-') === ll); if (ve.length) u.voice = ve[0]; else if (vs.length) u.voice = vs[0]; u.onend = () => { RAD.ttsEnd = RAD.t; }; RAD.tts = true; RAD.ttsEnd = 0; setTimeout(() => { if (RAD.on) speechSynthesis.speak(u); }, 550); radioClick(); } catch (e) { RAD.tts = false; }
   } else if (S.radio === 1) radioVoice();
 }
 function radioClick() { if (!AC || !S.audio) return; try { const t = AC.currentTime, len = .12, b = AC.createBuffer(1, AC.sampleRate * len, AC.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length); const s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain(); f.type = 'bandpass'; f.frequency.value = 2200; g.gain.value = .06; s.buffer = b; s.connect(f); f.connect(g); g.connect(AC.destination); s.start(t); } catch (e) { } }
@@ -152,10 +127,10 @@ function radioStop() { RAD.on = false; const el = $('radio'); el.hidden = true; 
 const BOARD = { on: false, t: 0, dur: 0, acc: 0 };
 function gapOf(c, leader) {
   const g = G; if (c === leader) return null;
-  if (c.fin && leader.fin) return '+' + (c.finT - leader.finT).toFixed(2).replace('.', ',');
+  if (c.fin && leader.fin) return '+' + dec(c.finT - leader.finT, 2);
   const i = c.idx, L = g.passLap[i];
-  if (L > c.lap) return '+' + (L - c.lap) + (L - c.lap > 1 ? ' giri' : ' giro');
-  if (L === c.lap) return '+' + Math.max(0, g.t - g.passT[i]).toFixed(2).replace('.', ',');
+  if (L > c.lap) return loc(L - c.lap > 1 ? 'radio.gapLapsN' : 'radio.gapLaps1', { n: L - c.lap });
+  if (L === c.lap) return '+' + dec(Math.max(0, g.t - g.passT[i]), 2);
   return '';
 }
 function boardShow(sec) {
@@ -166,7 +141,7 @@ function boardShow(sec) {
 function boardFill(first) {
   const g = G, st = standings(), leader = st[0], p = g.player;
   $('b-lap').textContent = Math.min(g.laps, Math.max(1, leader.lap)) + '/' + g.laps;
-  $('b-list').innerHTML = st.map((c, k) => { const gp = gapOf(c, leader); return '<li class="' + (c === p ? 'me' : '') + '" style="--i:' + k + (first ? '' : ';animation:none') + '"><span class="bp">' + (k + 1) + '</span><i class="bf" style="background:' + css(c.team.a) + ';border-color:' + css(c.team.b) + '"></i><span class="bn">' + (c === p ? 'TU' : drvName(c).split(' ').pop().toUpperCase()) + '</span><span class="bg">' + (c.pit ? '<em class="bx">BOX</em>' : '') + (gp == null ? 'Leader' : gp) + '</span></li>'; }).join('');
+  $('b-list').innerHTML = st.map((c, k) => { const gp = gapOf(c, leader); return '<li class="' + (c === p ? 'me' : '') + '" style="--i:' + k + (first ? '' : ';animation:none') + '"><span class="bp">' + (k + 1) + '</span><i class="bf" style="background:' + css(c.team.a) + ';border-color:' + css(c.team.b) + '"></i><span class="bn">' + (c === p ? loc('radio.you') : drvName(c).split(' ').pop().toUpperCase()) + '</span><span class="bg">' + (c.pit ? '<em class="bx">' + loc('radio.boxTag') + '</em>' : '') + (gp == null ? loc('radio.leader') : gp) + '</span></li>'; }).join('');
 }
 function boardStep(dt) {
   if (!BOARD.on || !G) return;

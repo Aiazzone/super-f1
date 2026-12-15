@@ -21,7 +21,7 @@ function skyInit(g, opts) {
   // weather changes: a list of steps along the race (fraction of the race where it starts, how long it takes)
   if (!opts.net && (S.wx | 0) === 1) {
     const w = Math.random(), R = () => Math.round((.6 + Math.random() * .4) * 100) / 100;
-    const RAIN = 'Arriva la pioggia!', DRY = 'Smette di piovere: la pista si asciuga';
+    const RAIN = 'sky.rain', DRY = 'sky.dry';   // keys: the text is resolved when shown
     if (!g.wet && w < .4) {                                   // the rain comes; in half the races it is a shower and stops again
       const p0 = .15 + Math.random() * .35, to = R(), plan = [{ p0, len: .1, from: 0, to, msg: RAIN }];
       if (Math.random() < .5) plan.push({ p0: p0 + .2 + Math.random() * .15, len: .15, from: to, to: 0, msg: DRY });
@@ -40,12 +40,12 @@ function skyStep() {
   const p = clamp((lead - g.tr.len) / (g.laps * g.tr.len), 0, 1);   // lap 1 starts at the line: prog = 1 lap there
   if (g.skyPlan) {
     const P = g.skyPlan; g.dusk = P.d0 + (P.d1 - P.d0) * smooth01(p);
-    if (g.dusk > .4 && !(SKY.said & 1)) { SKY.said |= 1; if (!(g.player && g.player.fin) && toastT <= 0) toast('Il sole sta calando'); }
+    if (g.dusk > .4 && !(SKY.said & 1)) { SKY.said |= 1; if (!(g.player && g.player.fin) && toastT <= 0) toast(loc('sky.sunset')); }
   }
   if (g.wxPlan) {
     let W = null, k = -1; for (let j = 0; j < g.wxPlan.length; j++) if (p >= g.wxPlan[j].p0) { W = g.wxPlan[j]; k = j; }
     if (W) {
-      if (!(SKY.said & (2 << k))) { SKY.said |= 2 << k; toast(W.msg, 'purple'); }
+      if (!(SKY.said & (2 << k))) { SKY.said |= 2 << k; toast(loc(W.msg), 'purple'); }
       g.wet = Math.round(lerp(W.from, W.to, smooth01((p - W.p0) / W.len)) * 100) / 100;
     }
   }

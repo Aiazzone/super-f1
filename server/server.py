@@ -42,7 +42,9 @@ TYPES = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=u
          '.webmanifest': 'application/manifest+json', '.json': 'application/json', '.png': 'image/png', '.md': 'text/plain; charset=utf-8'}
 SERVE = {'index.html', 'sF1.html', 'sw.js', 'manifest.webmanifest'}
 SERVE_DIRS = {'src', 'css', 'icons'}
-# fun names given to players who did not choose one (same list as FUN_NAMES in src/net.js)
+SERVE_SUBDIRS = {'src/lang'}   # the texts of each language
+# fun names given to players who did not choose one (the Italian list of 'net.funNames');
+# a client sends the list of its own language in 'hello'/'name' ("names"), used instead of this one
 FUN_NAMES = [
     'Turbo Tartaruga', 'Capitan Cordolo', 'Fulmine Lento', 'Gomma Morbida', 'Freno a Mano', 'Lady Rettilineo',
     'Barone Bandiera', 'Volante Matto', 'Scia Lunga', 'Missile Gentile', 'Nonno Sprint', 'Ruota Libera',
@@ -62,12 +64,21 @@ class Client:
     def __init__(self, reader, writer, cid):
         self.r, self.w, self.id = reader, writer, cid
         self.name, self.team, self.lobby, self.alive = 'Pilota', 0, True, True
+        self.names = None                  # fun names in the player's language, sent by the client
+
+    def set_names(self, names):
+        """Keeps the fun names sent by the client (its language), if they look sane."""
+        if isinstance(names, list):
+            ok = [n.strip()[:20].strip() for n in names[:100] if isinstance(n, str)]
+            ok = [n for n in ok if n]
+            if ok:
+                self.names = ok
 
     def send_raw(self, opcode, data):
         if not self.alive:
             return
         if self.w.transport.get_write_buffer_size() > MAX_BUFFER:
-            log.warning('%s non legge piu\': disconnesso', self.name)
+            log.warning('%s stopped reading: disconnected', self.name)
             self.alive = False
             self.w.close()
             return
@@ -137,7 +148,7 @@ class Lobby:
         if want.lower() not in used:
             return want
         if auto:
-            free = [n for n in FUN_NAMES if n.lower() not in used]
+            free = [n for n in (me.names or FUN_NAMES) if n.lower() not in used]
             if free:
                 return random.choice(free)
         k = 2
@@ -191,24 +202,26 @@ class Lobby:
         for c in ready:
             c.lobby = False
             c.send(msg)
-        log.info('gara: %s, %d giri, %d piloti + %d IA', self.cfg['track'], self.cfg['laps'], len(humans), n - len(humans))
+        log.info('race: %s, %d laps, %d players + %d AI', self.cfg['track'], self.cfg['laps'], len(humans), n - len(humans))
         self.update()
 
     def handle(self, c, m):
         t = m.get('t')
         if t == 'hello':
-            c.name = self.unique_name(m.get('name') or random.choice(FUN_NAMES), c, bool(m.get('auto')) or not m.get('name'))
+            c.set_names(m.get('names'))
+            c.name = self.unique_name(m.get('name') or random.choice(c.names or FUN_NAMES), c, bool(m.get('auto')) or not m.get('name'))
             c.team = self.free_team(int(m.get('team') or 0), c)
             c.send({'t': 'welcome', 'id': c.id, 'team': c.team, 'name': c.name})
             self.update()
         elif t == 'name':
+            c.set_names(m.get('names'))
             c.name = self.unique_name(m.get('name'), c, bool(m.get('auto')))
             c.send({'t': 'named', 'name': c.name})
             self.update()
         elif t == 'team':
             want = int(m.get('team', -1))
             if want in {o.team for o in self.clients if o is not c}:
-                c.send({'t': 'err', 'msg': 'Scuderia gia\' scelta da un altro pilota'})
+                c.send({'t': 'err', 'code': 'teamTaken', 'msg': 'Team already taken by another driver'})
             elif 0 <= want < NTEAMS:
                 c.team = want
             self.update()
@@ -245,10 +258,10 @@ class Lobby:
             return
         was_host = c is self.host
         self.clients.remove(c)
-        log.info('%s e\' uscito (%d connessi)', c.name, len(self.clients))
+        log.info('%s left (%d connected)', c.name, len(self.clients))
         self.broadcast({'t': 'retire', 'id': c.id})
         if was_host and self.host:
-            log.info('nuovo host: %s', self.host.name)
+            log.info('new host: %s', self.host.name)
         self.update()
 
 
@@ -274,6 +287,8 @@ def static_path(path):
         return ROOT / parts[0]
     if len(parts) == 2 and parts[0] in SERVE_DIRS:
         return ROOT / parts[0] / parts[1]
+    if len(parts) == 3 and '/'.join(parts[:2]) in SERVE_SUBDIRS:
+        return ROOT / parts[0] / parts[1] / parts[2]
     return None
 
 
@@ -304,7 +319,7 @@ async def handle(reader, writer):
         await writer.drain()
         if len(LOBBY.clients) >= MAX_PLAYERS:
             c = Client(reader, writer, 0)
-            c.send({'t': 'err', 'msg': 'Lobby piena (massimo 11 piloti)', 'fatal': 1})
+            c.send({'t': 'err', 'code': 'full', 'max': MAX_PLAYERS, 'msg': 'Lobby full (11 drivers at most)', 'fatal': 1})
             c.send_raw(8, b'')
             await writer.drain()
             writer.close()
@@ -312,7 +327,7 @@ async def handle(reader, writer):
         c = Client(reader, writer, LOBBY.next_id)
         LOBBY.next_id += 1
         LOBBY.clients.append(c)
-        log.info('connesso %s (%d connessi)', peer[0] if peer else '?', len(LOBBY.clients))
+        log.info('connected %s (%d connected)', peer[0] if peer else '?', len(LOBBY.clients))
         try:
             while c.alive:
                 msg = await c.recv()
@@ -394,12 +409,12 @@ async def main(port, open_browser=False):
     PORT = port
     asyncio.get_running_loop().set_exception_handler(quiet_resets)
     server = await asyncio.start_server(handle, '0.0.0.0', port)
-    print('\n  SUPER F1 - server LAN avviato\n')
-    print('  Su questo PC:            http://localhost:%d' % port)
+    print('\n  SUPER F1 - LAN server running\n')
+    print('  On this PC:         http://localhost:%d' % port)
     for ip in lan_addresses():
-        print('  Dagli altri dispositivi: http://%s:%d' % (ip, port))
-    print('\n  Apri l\'indirizzo nel browser e scegli "Gioca in LAN".')
-    print('  Chiudi questa finestra (o Ctrl+C) per fermare il server.\n')
+        print('  From other devices: http://%s:%d' % (ip, port))
+    print('\n  Open the address in a browser and choose "Play on LAN".')
+    print('  Close this window (or press Ctrl+C) to stop the server.\n')
     if open_browser:
         url = 'http://localhost:%d/?lan=create' % port
         threading.Timer(.6, lambda: webbrowser.open(url)).start()
@@ -410,7 +425,7 @@ async def main(port, open_browser=False):
 if __name__ == '__main__':
     ap = argparse.ArgumentParser(description='Super F1 - server LAN')
     ap.add_argument('--port', type=int, default=8080)
-    ap.add_argument('--open', action='store_true', help='apre il gioco nel browser, pronto per creare la partita')
+    ap.add_argument('--open', action='store_true', help='open the game in the browser, ready to create a match')
     a = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format='%(asctime)s %(message)s', datefmt='%H:%M:%S')
     try:
@@ -418,5 +433,5 @@ if __name__ == '__main__':
     except KeyboardInterrupt:
         pass
     except OSError as e:
-        print('Impossibile avviare il server sulla porta %d: %s' % (a.port, e))
+        print('Cannot start the server on port %d: %s' % (a.port, e))
         sys.exit(1)

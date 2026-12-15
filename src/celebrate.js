@@ -1,9 +1,9 @@
 'use strict';
 // ================= podium celebration: trophy + confetti =================
-const MEDALS = [null,
-  { n: 'Vittoria!', c: 0xf2c230, hi: 0xfff1a8, lo: 0x9a6c08, css: '#f2c230' },
-  { n: '2° posto', c: 0xc9d1da, hi: 0xffffff, lo: 0x6f7884, css: '#cdd3da' },
-  { n: '3° posto', c: 0xcd8a4e, hi: 0xf6c596, lo: 0x7a4c22, css: '#cf8a4c' }];
+const MEDALS = [null,   // n: text key, resolved when shown
+  { n: 'cel.win', c: 0xf2c230, hi: 0xfff1a8, lo: 0x9a6c08, css: '#f2c230' },
+  { n: 'cel.p2', c: 0xc9d1da, hi: 0xffffff, lo: 0x6f7884, css: '#cdd3da' },
+  { n: 'cel.p3', c: 0xcd8a4e, hi: 0xf6c596, lo: 0x7a4c22, css: '#cf8a4c' }];
 function trophyVox(M) {
   const v = new Vox(26, 26, 40), c = 13;
   v.box(6, 6, 0, 20, 20, 4, (x, y, z) => z === 3 ? 0x3a3a44 : 0x24242b);
@@ -42,7 +42,7 @@ function celebrate(pos, title, sub, hold) {
   if (!M.model) M.model = trophyVox(M).toModel();
   FX.on = true; FX.t = 0; FX.M = M; FX.rain = 4.5; FX.parts.length = 0; FX.hold = hold || Infinity; FX.cupOut = false; FX.ang = -.6;
   fxEl.hidden = false; cupEl.style.setProperty('--m', M.css); cupEl.className = ''; void cupEl.offsetWidth; cupEl.className = 'in';
-  $('cup-t').textContent = title || M.n; $('cup-s').textContent = sub || ''; $('cup-s').hidden = !sub;
+  $('cup-t').textContent = title || loc(M.n); $('cup-s').textContent = sub || ''; $('cup-s').hidden = !sub;
   fxResize();
   const W = fxC.width, H = fxC.height;
   burst(W / 2, H * .44, 190, 0, TAU, 350, 1300, M.css);

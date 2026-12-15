@@ -26,4 +26,5 @@ requestAnimationFrame(t => { lastT = t; frame(t); });
 try { for (const t of TRACKS) geometry(t.id); } catch (e) { console.error(e); }
 if (new URLSearchParams(location.search).get('lan') === 'create') netAutoCreate();   // opened by the LAN launcher
 else showTitle();
+applyLang();
 window.__apex = window.__sf1 = { G: () => G, TRACKS, geometry, fullTrack, refLap, S, makeRace, step: (n) => { for (let i = 0; i < n; i++) step(1 / 120); } };

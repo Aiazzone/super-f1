@@ -11,15 +11,17 @@ const THEMES = {
 // circuits (12-15 m on permanent tracks, 10-12 m on street tracks). Corner radii are the
 // real ones compressed a little so the arcade physics still gives braking points.
 const TRACKS = [
-  { id: 'valle', name: 'Autodromo del Parco', place: 'Ispirato a Monza', theme: 'valle', tw: 88, h0: -90, ss: 1.5, blurb: 'Il tempio della velocità: lunghi rettilinei nel parco, tre chicane, le due di Lesmo e la Parabolica.',
+  { id: 'valle', name: 'Autodromo del Parco', theme: 'valle', tw: 88, h0: -90, ss: 1.5,
     path: ['A', [80, 50], 70, [-80, 50], 520, [85, 430], 'A', [-55, 52], 50, [55, 52], 600, [70, 115], 300, [55, 100], 2100, [-35, 130], 60, [70, 135], 60, [-35, 150], 900, [40, 105], [110, 170]] },
-  { id: 'riva', name: 'Circuito di Monte Riva', place: 'Ispirato a Monte Carlo', theme: 'riva', tw: 70, h0: 0, ss: 1.35, blurb: 'Muri a un palmo dalle ruote, il tornante più lento del mondiale, il tunnel e le piscine.',
+  { id: 'riva', name: 'Circuito di Monte Riva', theme: 'riva', tw: 70, h0: 0, ss: 1.35,
     path: ['A', [15, 400], [80, 55], 300, [-20, 500], 150, [-70, 120], [85, 80], 150, [95, 55], 130, [-180, 46], 70, [90, 55], 100, [90, 55], 260, [50, 380], 'A', [-50, 45], 30, [50, 45], 300, [-50, 110], 220, [-35, 90], 40, [35, 90], 160, [40, 55], 30, [-40, 55], 200, [120, 48], 90, [55, 55]] },
-  { id: 'dune', name: 'Dune Bay International', place: 'Ispirato a Sakhir', theme: 'dune', tw: 90, h0: 180, ss: 1.6, blurb: 'Deserto, vie di fuga enormi e frenate violente: curva 1 a tornante e un misto veloce al centro.',
+  { id: 'dune', name: 'Dune Bay International', theme: 'dune', tw: 90, h0: 180, ss: 1.6,
     path: ['A', [110, 50], [-25, 150], 100, [35, 160], 'A', [90, 70], 320, [-40, 180], [60, 160], [-30, 200], 80, [120, 50], 160, [-40, 150], 60, [-110, 55], 550, [-80, 200], [60, 260], 320, [95, 70], 700, [90, 65], 60, [25, 200]] },
-  { id: 'neon', name: 'Neon Bay Night Race', place: 'Ispirato a Marina Bay', theme: 'neon', tw: 76, h0: 0, ss: 1.5, blurb: 'Gara in notturna sotto i riflettori: angoli a 90°, il ponte, il tornante e le esse sotto le tribune.',
+  { id: 'neon', name: 'Neon Bay Night Race', theme: 'neon', tw: 76, h0: 0, ss: 1.5,
     path: ['A', [-90, 60], 70, [90, 65], 70, [-90, 60], 'A', [20, 300], 200, [-20, 300], 300, [-90, 60], 600, [90, 60], 220, [-90, 60], 450, [-45, 90], 200, [45, 200], 250, [-180, 70], 220, [45, 150], 600, [45, 70], 700, [-90, 55], 120, [90, 55], 120, [-90, 55], 250] },
 ];
+// place and blurb are resolved at read time from the language files
+for (const t of TRACKS) for (const p of ['place', 'blurb']) Object.defineProperty(t, p, { get() { return loc('tracks.' + this.id + '.' + p); }, enumerable: true });
 
 // A circuit is described like a driver would: straights (px) and corners [degrees, radius px]
 // (positive = right). Exactly two straights are 'A': their lengths are solved so the lap closes.
