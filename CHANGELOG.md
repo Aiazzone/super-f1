@@ -4,6 +4,30 @@ Every change to the game must be recorded here, newest first.
 Since 2026-12-14 (part 4) the code lives in `index.html`, `css/` and `src/`; `sF1.html` is generated
 by `tools/build.py`. See `README.md`.
 
+## 2026-12-15 (part 6)
+
+### Grandstands no longer "turn" in the corners
+- Every trackside object is drawn in advance at a fixed number of angles. While the view turned in a
+  corner, a long grandstand jumped from one angle to the next (every 5.6°, every 7.5° for the
+  bleachers) and slid over the ground by several pixels, so it looked as if it was turning.
+- Big objects (grandstands, bleachers, pit building) now get the small missing rotation added when
+  drawn: their base stays exactly on the ground. They are also drawn in advance at more angles
+  (128 / 96 instead of 64 / 48), so the roof moves at most a pixel. New `bakeRest` / `drawAtlas`
+  in `src/voxels.js`.
+
+### Bigger ponds
+- Ponds are now about twice as big (up to about 220 × 125 px); where a big one does not fit, a
+  smaller one is tried. More glints on the water and more trees on the bank.
+
+### Extra animations (new option)
+- Options → Graphics → "Extra animations", on by default. New file `src/ambient.js`.
+- Birds: now and then a flock (in a V or loose) or two or three birds cross the screen high above
+  the circuit, flapping and gliding, with their shadow on the ground. None at night, fewer in the
+  rain.
+- TV helicopter: it hovers at the left edge of the screen, away from the racing line, turned
+  towards the player's car with a blinking recording light; after a while it flies off and comes
+  back later. On narrow phone screens it stays higher, above the cars. Not shown in the menu demo.
+
 ## 2026-12-15 (part 5)
 
 ### Published on GitHub

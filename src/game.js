@@ -11,7 +11,7 @@ function makeRace(opts) {
   g.onCar = g.sim || g.dmg ? (c => { if (g.sim) c.fuel = FUEL_START; if (g.dmg) c.hp = 100; }) : null;
   g.wet = g.demo ? (Math.random() < .25 ? .8 : 0) : opts.net || g.mode === 'tt' ? 0 : (opts.wx || 0);
   skyInit(g, opts);
-  G = g; parts.length = 0; FLASH.length = 0; radioStop(); boardStop(); rainReset(); DRSFX.lines.length = 0; DRSFX.flash = 0; HIT.tgt = HIT.a = 0;
+  G = g; parts.length = 0; FLASH.length = 0; radioStop(); boardStop(); rainReset(); DRSFX.lines.length = 0; DRSFX.flash = 0; HIT.tgt = HIT.a = 0; ambReset();
   g.passT = new Float32Array(tr.n); g.passLap = new Int16Array(tr.n).fill(-1);
   const diff = DIFF[S.diff].k;
   if (g.mode === 'tt') {

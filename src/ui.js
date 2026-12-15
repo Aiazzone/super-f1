@@ -126,6 +126,7 @@ function showSettings() {
       row(loc('ui.set.steer'), (STEER[S.steer] || STEER[0]).d, 'steer', STEER.map(x => x.n), true) +
       '<p class="note">' + loc('ui.set.steerNote') + '</p>',
     () => row(loc('ui.set.cam'), loc('ui.set.camD'), 'cam', [loc('ui.set.camFollow'), loc('ui.set.camFixed')]) +
+      row(loc('ui.set.extra'), loc('ui.set.extraD'), 'extra', OO) +
       row(loc('ui.set.units'), loc('ui.set.unitsD'), 'units', ['km/h', 'mph']),
     () => row(loc('ui.set.audio'), loc('ui.set.audioD'), 'audio', OO) + row(loc('ui.set.music'), loc('ui.set.musicD'), 'music', OO) + row(loc('ui.set.crowd'), loc('ui.set.crowdD'), 'crowd', OO) +
       row(loc('ui.set.radio'), loc('ui.set.radioD'), 'radio', [loc('ui.set.radioMute'), loc('ui.set.radioOn'), loc('ui.set.radioVoice')]),

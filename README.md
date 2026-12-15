@@ -19,6 +19,7 @@ Mac) and on phones, and can be installed as an app.
 - Weather that changes during the race (rain, showers that stop), sunset and night races.
 - Optional fuel, tyre wear and car damage, with pit stops; DRS on the straights.
 - Team radio with a speaking team principal, celebrations on the podium.
+- A living circuit: marshals, photographers, car parks, ponds, flocks of birds and the TV helicopter.
 - Local network multiplayer for up to 11 drivers (free places go to the AI).
 - Keyboard, gamepad and touch controls.
 - Three languages: Italian, Portuguese (Brazil), English (Options → Gameplay → Language).
@@ -83,7 +84,7 @@ index.html            game page (multi-file version)
 css/style.css         style
 src/                  JavaScript code, one file per topic
   util.js voxels.js models.js teams.js tracks.js save.js audio.js music.js input.js
-  haptics.js physics.js sim.js weather.js sky.js trackside.js damage.js drs.js game.js
+  haptics.js physics.js sim.js weather.js sky.js trackside.js damage.js drs.js ambient.js game.js
   quali.js render.js hud.js celebrate.js radio.js net.js ui.js pwa.js i18n.js main.js
 src/lang/             texts of each language: it.js, pt.js, en.js
 server/server.py      LAN server: lobby + serving the game files (standard library only)

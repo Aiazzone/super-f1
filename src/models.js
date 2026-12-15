@@ -30,7 +30,7 @@ function vStand(i, L) {
   v.box(0, 20, 31, L, D, 32, (x) => ((x >> 2) % 2) ? roof : 0xf0f0f0);
   return v;
 }
-[0, 1, 2].forEach(i => { def('stand' + i, { N: 64 }, () => vStand(i, 128)); def('standS' + i, { N: 64 }, () => vStand(i, 64)); });
+[0, 1, 2].forEach(i => { def('stand' + i, { N: 128 }, () => vStand(i, 128)); def('standS' + i, { N: 96 }, () => vStand(i, 64)); });
 def('lighttower', { N: 16 }, () => { const v = new Vox(10, 6, 40); v.box(4, 2, 0, 6, 4, 36, 0x4a4a52); v.box(1, 0, 34, 9, 6, 38, 0x2c2c33); v.box(1, 0, 34, 9, 1, 38, (x, y, z) => (x + z) % 2 ? 0xfff6cc : 0xffe680, 2); return v; });
 def('marshal', { N: 16 }, () => { const v = new Vox(8, 8, 14); v.box(0, 0, 0, 8, 8, 8, 0xe8e4d8); v.box(1, 1, 8, 7, 7, 13, (x, y, z) => (x === 1 || x === 6 || y === 1 || y === 6) && z < 12 && z > 8 && (x + y) % 3 ? 0x2c3d57 : 0xe8e4d8); v.box(0, 0, 13, 8, 8, 14, 0xf08a1f); return v; });
 // --- nature ---
@@ -61,7 +61,7 @@ function vBleach(i, L) {
   for (const x of [0, L - 1]) v.box(x, 2, 0, x + 1, D, 18, 0xb0b0b6);
   return v;
 }
-[0, 1, 2].forEach(i => { def('bleach' + i, { N: 48 }, () => vBleach(i, 88)); def('bleachS' + i, { N: 48 }, () => vBleach(i, 44)); });
+[0, 1, 2].forEach(i => { def('bleach' + i, { N: 96 }, () => vBleach(i, 88)); def('bleachS' + i, { N: 64 }, () => vBleach(i, 44)); });
 def('pitbox', { N: 64 }, () => {
   const L = 64, D = 28, v = new Vox(L, D, 23);
   v.box(0, 0, 0, L, D, 10, (x, y, z) => z < 1 ? 0x6a6a72 : 0xdcdce0);

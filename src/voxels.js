@@ -76,12 +76,23 @@ function bakeModel(m, N) {
     }
     shadow = { atlas: sat, cw: scw, ch: sch, ax: sax, ay: say, cols: scols };
   }
-  m.bake = { atlas, cw, ch, ax, ay, cols, N, shadow };
+  m.bake = { atlas, cw, ch, ax, ay, cols, N, shadow, big: R > 30 };
   return m.bake;
 }
 function bakeIdx(b, ang) { let i = Math.round(ang / TAU * b.N) % b.N; if (i < 0) i += b.N; return i; }
-function drawBaked(ctx, m, sx, sy, ang) { const b = m.bake, i = bakeIdx(b, ang); ctx.drawImage(b.atlas, (i % b.cols) * b.cw, ((i / b.cols) | 0) * b.ch, b.cw, b.ch, Math.round(sx) - b.ax, Math.round(sy) - b.ay, b.cw, b.ch); }
-function drawBakedShadow(ctx, m, sx, sy, ang) { const b = m.bake, s = b.shadow; if (!s) return; const i = bakeIdx(b, ang); ctx.drawImage(s.atlas, (i % s.cols) * s.cw, ((i / s.cols) | 0) * s.ch, s.cw, s.ch, Math.round(sx) - s.ax, Math.round(sy) - s.ay, s.cw, s.ch); }
+// Big models (grandstands, buildings) would visibly jump from one baked angle to the next while the
+// view turns, sliding over the ground. For them the small rest of the angle is added with an affine
+// transform: exact on the ground, off by about a pixel at roof height.
+function bakeRest(b, ang, i) { let d = ang - i / b.N * TAU; d -= Math.round(d / TAU) * TAU; return d; }
+function drawAtlas(ctx, A, i, X, Y, d) {
+  const sx = (i % A.cols) * A.cw, sy = ((i / A.cols) | 0) * A.ch;
+  if (!d) { ctx.drawImage(A.atlas, sx, sy, A.cw, A.ch, X - A.ax, Y - A.ay, A.cw, A.ch); return; }
+  const c = Math.cos(d), s = Math.sin(d);
+  ctx.save(); ctx.translate(X, Y); ctx.transform(c, s * SQ, -s / SQ, c, 0, 0);
+  ctx.drawImage(A.atlas, sx, sy, A.cw, A.ch, -A.ax, -A.ay, A.cw, A.ch); ctx.restore();
+}
+function drawBaked(ctx, m, sx, sy, ang) { const b = m.bake, i = bakeIdx(b, ang); drawAtlas(ctx, b, i, Math.round(sx), Math.round(sy), b.big ? bakeRest(b, ang, i) : 0); }
+function drawBakedShadow(ctx, m, sx, sy, ang) { const b = m.bake, s = b.shadow; if (!s) return; const i = bakeIdx(b, ang); drawAtlas(ctx, s, i, Math.round(sx), Math.round(sy), b.big ? bakeRest(b, ang, i) : 0); }
 const SCR = 72, _scr = makeCanvas(SCR, SCR), _scrx = _scr.getContext('2d'), _sil = makeCanvas(SCR, SCR), _silx = _sil.getContext('2d');
 function drawStackLive(ctx, m, sx, sy, ang, o) {
   o = o || {};

@@ -70,6 +70,7 @@ function render(dt) {
   for (const q of parts) if (q.z !== 1) { const p = proj(q.x, q.y); ctx.fillStyle = q.c; ctx.fillRect(Math.round(p[0]), Math.round(p[1] - 3), 2, 2); }
   if (tr.theme.night) { ctx.fillStyle = 'rgba(10,14,40,.18)'; ctx.fillRect(0, 0, VW, VH); }
   dmgDraw(proj);
+  ambDraw(dt, g, f, proj);
   skyDraw(proj);
   rainDraw(dt, g, f);
   drsDraw(dt, f, proj);

@@ -278,6 +278,8 @@ LANG.it = {
   "ui.set.auto": "Auto",
   "ui.set.cam": "Telecamera",
   "ui.set.camD": "Ruota con la vettura o resta fissa",
+  "ui.set.extra": "Animazioni extra",
+  "ui.set.extraD": "Stormi di uccelli e l'elicottero delle riprese TV",
   "ui.set.camFixed": "Fissa",
   "ui.set.camFollow": "Segue",
   "ui.set.crowd": "Pubblico",

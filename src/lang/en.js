@@ -278,6 +278,8 @@ LANG.en = {
   "ui.set.auto": "Auto",
   "ui.set.cam": "Camera",
   "ui.set.camD": "Turns with the car or stays fixed",
+  "ui.set.extra": "Extra animations",
+  "ui.set.extraD": "Flocks of birds and the TV helicopter",
   "ui.set.camFixed": "Fixed",
   "ui.set.camFollow": "Follow",
   "ui.set.crowd": "Crowd",

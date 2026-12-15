@@ -278,6 +278,8 @@ LANG.pt = {
   "ui.set.auto": "Auto",
   "ui.set.cam": "Câmera",
   "ui.set.camD": "Gira com o carro ou fica fixa",
+  "ui.set.extra": "Animações extras",
+  "ui.set.extraD": "Bandos de pássaros e o helicóptero da TV",
   "ui.set.camFixed": "Fixa",
   "ui.set.camFollow": "Segue",
   "ui.set.crowd": "Torcida",

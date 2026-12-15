@@ -495,15 +495,17 @@ function placeProps(tr) {
   }
   const ponds = tr.ponds = [], nP = street ? 1 : 2 + Math.floor(rnd() * 2);
   for (let n = 0; n < nP; n++) {
-    const rx = 26 + rnd() * 26, ry = 16 + rnd() * 14, R = rx + 14;
-    const s = freeSpot(R * 2, R * 2, 60, 260, 400); if (!s) continue;
+    // big ponds first; where they do not fit, a smaller one
+    let rx = 0, ry = 0, R = 0, s = null;
+    for (const f of [1, .75, .55]) { rx = (60 + rnd() * 50) * f; ry = (36 + rnd() * 26) * f; R = rx + 18; s = freeSpot(R * 2, R * 2, 60, 300, 300); if (s) break; }
+    if (!s) continue;
     mark(s.x, s.y, 0, R * 2 + 8, R * 2 + 8);
     const lobes = [[0, 0, rx, ry]]; for (let k = 0; k < 2; k++) lobes.push([(rnd() - .5) * rx, (rnd() - .5) * ry, rx * (.4 + rnd() * .3), ry * (.5 + rnd() * .3)]);
-    const glint = []; for (let k = 0; k < 6; k++) glint.push([(rnd() - .5) * rx * 1.2, (rnd() - .5) * ry, 2 + Math.floor(rnd() * 4)]);
+    const glint = []; for (let k = 0; k < 10; k++) glint.push([(rnd() - .5) * rx * 1.2, (rnd() - .5) * ry, 2 + Math.floor(rnd() * 4)]);
     const night = !!th.night, sand = tr.def.theme === 'dune';
     ponds.push({ x: s.x, y: s.y, ang: s.ang, R, lobes, glint, shore: night ? '#2a3a34' : sand ? '#c9a46a' : '#6f8f4a', water: night ? '#1a3550' : '#3f86b8', deep: night ? '#122a42' : '#2f6e9c' });
     // reeds and a couple of trees on the bank
-    for (let k = 0; k < 5; k++) { const a = rnd() * TAU, lu = Math.cos(a) * (rx + 10), lv = Math.sin(a) * (ry + 10), px = s.x + Math.cos(s.ang) * lu - Math.sin(s.ang) * lv, py = s.y + Math.sin(s.ang) * lu + Math.cos(s.ang) * lv; if (rnd() < .5) add(th.props[0][0], px, py, rnd() * TAU); }
+    for (let k = 0; k < 9; k++) { const a = rnd() * TAU, lu = Math.cos(a) * (rx + 10), lv = Math.sin(a) * (ry + 10), px = s.x + Math.cos(s.ang) * lu - Math.sin(s.ang) * lv, py = s.y + Math.sin(s.ang) * lu + Math.cos(s.ang) * lv; if (rnd() < .5) add(th.props[0][0], px, py, rnd() * TAU); }
   }
   // ---- scenery (trees, lamps...) in the free land ----
   let tot = 0; for (const p of th.props) tot += p[1];

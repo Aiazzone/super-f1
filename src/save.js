@@ -1,7 +1,7 @@
 'use strict';
 // ================= save data =================
 const SAVE_KEY = 'superf1.v1'; // new key: the circuits changed, old records and ghosts no longer apply
-const S = { name: '', server: '', sim: 0, dmg: 0, quali: 1, wx: 1, vib: 1, drs: 1, music: 1, crowd: 1, team: 2, laps: 3, steer: 0, fx: 1, radio: 1, diff: 1, audio: 1, cam: 0, units: 0, touch: 0, best: {}, ghost: {}, medals: {}, champ: null, titles: 0, wins: 0 };
+const S = { extra: 1, name: '', server: '', sim: 0, dmg: 0, quali: 1, wx: 1, vib: 1, drs: 1, music: 1, crowd: 1, team: 2, laps: 3, steer: 0, fx: 1, radio: 1, diff: 1, audio: 1, cam: 0, units: 0, touch: 0, best: {}, ghost: {}, medals: {}, champ: null, titles: 0, wins: 0 };
 try { const raw = localStorage.getItem(SAVE_KEY); if (raw) Object.assign(S, JSON.parse(raw)); } catch (e) { }
 if (S.lang == null) S.lang = langDefault();   // first run: the browser's language
 function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) { } }

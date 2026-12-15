@@ -796,6 +796,8 @@ LANG.it = {
   "ui.set.auto": "Auto",
   "ui.set.cam": "Telecamera",
   "ui.set.camD": "Ruota con la vettura o resta fissa",
+  "ui.set.extra": "Animazioni extra",
+  "ui.set.extraD": "Stormi di uccelli e l'elicottero delle riprese TV",
   "ui.set.camFixed": "Fissa",
   "ui.set.camFollow": "Segue",
   "ui.set.crowd": "Pubblico",
@@ -1174,6 +1176,8 @@ LANG.pt = {
   "ui.set.auto": "Auto",
   "ui.set.cam": "Câmera",
   "ui.set.camD": "Gira com o carro ou fica fixa",
+  "ui.set.extra": "Animações extras",
+  "ui.set.extraD": "Bandos de pássaros e o helicóptero da TV",
   "ui.set.camFixed": "Fixa",
   "ui.set.camFollow": "Segue",
   "ui.set.crowd": "Torcida",
@@ -1552,6 +1556,8 @@ LANG.en = {
   "ui.set.auto": "Auto",
   "ui.set.cam": "Camera",
   "ui.set.camD": "Turns with the car or stays fixed",
+  "ui.set.extra": "Extra animations",
+  "ui.set.extraD": "Flocks of birds and the TV helicopter",
   "ui.set.camFixed": "Fixed",
   "ui.set.camFollow": "Follow",
   "ui.set.crowd": "Crowd",
@@ -1728,12 +1734,23 @@ function bakeModel(m, N) {
     }
     shadow = { atlas: sat, cw: scw, ch: sch, ax: sax, ay: say, cols: scols };
   }
-  m.bake = { atlas, cw, ch, ax, ay, cols, N, shadow };
+  m.bake = { atlas, cw, ch, ax, ay, cols, N, shadow, big: R > 30 };
   return m.bake;
 }
 function bakeIdx(b, ang) { let i = Math.round(ang / TAU * b.N) % b.N; if (i < 0) i += b.N; return i; }
-function drawBaked(ctx, m, sx, sy, ang) { const b = m.bake, i = bakeIdx(b, ang); ctx.drawImage(b.atlas, (i % b.cols) * b.cw, ((i / b.cols) | 0) * b.ch, b.cw, b.ch, Math.round(sx) - b.ax, Math.round(sy) - b.ay, b.cw, b.ch); }
-function drawBakedShadow(ctx, m, sx, sy, ang) { const b = m.bake, s = b.shadow; if (!s) return; const i = bakeIdx(b, ang); ctx.drawImage(s.atlas, (i % s.cols) * s.cw, ((i / s.cols) | 0) * s.ch, s.cw, s.ch, Math.round(sx) - s.ax, Math.round(sy) - s.ay, s.cw, s.ch); }
+// Big models (grandstands, buildings) would visibly jump from one baked angle to the next while the
+// view turns, sliding over the ground. For them the small rest of the angle is added with an affine
+// transform: exact on the ground, off by about a pixel at roof height.
+function bakeRest(b, ang, i) { let d = ang - i / b.N * TAU; d -= Math.round(d / TAU) * TAU; return d; }
+function drawAtlas(ctx, A, i, X, Y, d) {
+  const sx = (i % A.cols) * A.cw, sy = ((i / A.cols) | 0) * A.ch;
+  if (!d) { ctx.drawImage(A.atlas, sx, sy, A.cw, A.ch, X - A.ax, Y - A.ay, A.cw, A.ch); return; }
+  const c = Math.cos(d), s = Math.sin(d);
+  ctx.save(); ctx.translate(X, Y); ctx.transform(c, s * SQ, -s / SQ, c, 0, 0);
+  ctx.drawImage(A.atlas, sx, sy, A.cw, A.ch, -A.ax, -A.ay, A.cw, A.ch); ctx.restore();
+}
+function drawBaked(ctx, m, sx, sy, ang) { const b = m.bake, i = bakeIdx(b, ang); drawAtlas(ctx, b, i, Math.round(sx), Math.round(sy), b.big ? bakeRest(b, ang, i) : 0); }
+function drawBakedShadow(ctx, m, sx, sy, ang) { const b = m.bake, s = b.shadow; if (!s) return; const i = bakeIdx(b, ang); drawAtlas(ctx, s, i, Math.round(sx), Math.round(sy), b.big ? bakeRest(b, ang, i) : 0); }
 const SCR = 72, _scr = makeCanvas(SCR, SCR), _scrx = _scr.getContext('2d'), _sil = makeCanvas(SCR, SCR), _silx = _sil.getContext('2d');
 function drawStackLive(ctx, m, sx, sy, ang, o) {
   o = o || {};
@@ -1787,7 +1804,7 @@ function vStand(i, L) {
   v.box(0, 20, 31, L, D, 32, (x) => ((x >> 2) % 2) ? roof : 0xf0f0f0);
   return v;
 }
-[0, 1, 2].forEach(i => { def('stand' + i, { N: 64 }, () => vStand(i, 128)); def('standS' + i, { N: 64 }, () => vStand(i, 64)); });
+[0, 1, 2].forEach(i => { def('stand' + i, { N: 128 }, () => vStand(i, 128)); def('standS' + i, { N: 96 }, () => vStand(i, 64)); });
 def('lighttower', { N: 16 }, () => { const v = new Vox(10, 6, 40); v.box(4, 2, 0, 6, 4, 36, 0x4a4a52); v.box(1, 0, 34, 9, 6, 38, 0x2c2c33); v.box(1, 0, 34, 9, 1, 38, (x, y, z) => (x + z) % 2 ? 0xfff6cc : 0xffe680, 2); return v; });
 def('marshal', { N: 16 }, () => { const v = new Vox(8, 8, 14); v.box(0, 0, 0, 8, 8, 8, 0xe8e4d8); v.box(1, 1, 8, 7, 7, 13, (x, y, z) => (x === 1 || x === 6 || y === 1 || y === 6) && z < 12 && z > 8 && (x + y) % 3 ? 0x2c3d57 : 0xe8e4d8); v.box(0, 0, 13, 8, 8, 14, 0xf08a1f); return v; });
 // --- nature ---
@@ -1818,7 +1835,7 @@ function vBleach(i, L) {
   for (const x of [0, L - 1]) v.box(x, 2, 0, x + 1, D, 18, 0xb0b0b6);
   return v;
 }
-[0, 1, 2].forEach(i => { def('bleach' + i, { N: 48 }, () => vBleach(i, 88)); def('bleachS' + i, { N: 48 }, () => vBleach(i, 44)); });
+[0, 1, 2].forEach(i => { def('bleach' + i, { N: 96 }, () => vBleach(i, 88)); def('bleachS' + i, { N: 64 }, () => vBleach(i, 44)); });
 def('pitbox', { N: 64 }, () => {
   const L = 64, D = 28, v = new Vox(L, D, 23);
   v.box(0, 0, 0, L, D, 10, (x, y, z) => z < 1 ? 0x6a6a72 : 0xdcdce0);
@@ -2519,15 +2536,17 @@ function placeProps(tr) {
   }
   const ponds = tr.ponds = [], nP = street ? 1 : 2 + Math.floor(rnd() * 2);
   for (let n = 0; n < nP; n++) {
-    const rx = 26 + rnd() * 26, ry = 16 + rnd() * 14, R = rx + 14;
-    const s = freeSpot(R * 2, R * 2, 60, 260, 400); if (!s) continue;
+    // big ponds first; where they do not fit, a smaller one
+    let rx = 0, ry = 0, R = 0, s = null;
+    for (const f of [1, .75, .55]) { rx = (60 + rnd() * 50) * f; ry = (36 + rnd() * 26) * f; R = rx + 18; s = freeSpot(R * 2, R * 2, 60, 300, 300); if (s) break; }
+    if (!s) continue;
     mark(s.x, s.y, 0, R * 2 + 8, R * 2 + 8);
     const lobes = [[0, 0, rx, ry]]; for (let k = 0; k < 2; k++) lobes.push([(rnd() - .5) * rx, (rnd() - .5) * ry, rx * (.4 + rnd() * .3), ry * (.5 + rnd() * .3)]);
-    const glint = []; for (let k = 0; k < 6; k++) glint.push([(rnd() - .5) * rx * 1.2, (rnd() - .5) * ry, 2 + Math.floor(rnd() * 4)]);
+    const glint = []; for (let k = 0; k < 10; k++) glint.push([(rnd() - .5) * rx * 1.2, (rnd() - .5) * ry, 2 + Math.floor(rnd() * 4)]);
     const night = !!th.night, sand = tr.def.theme === 'dune';
     ponds.push({ x: s.x, y: s.y, ang: s.ang, R, lobes, glint, shore: night ? '#2a3a34' : sand ? '#c9a46a' : '#6f8f4a', water: night ? '#1a3550' : '#3f86b8', deep: night ? '#122a42' : '#2f6e9c' });
     // reeds and a couple of trees on the bank
-    for (let k = 0; k < 5; k++) { const a = rnd() * TAU, lu = Math.cos(a) * (rx + 10), lv = Math.sin(a) * (ry + 10), px = s.x + Math.cos(s.ang) * lu - Math.sin(s.ang) * lv, py = s.y + Math.sin(s.ang) * lu + Math.cos(s.ang) * lv; if (rnd() < .5) add(th.props[0][0], px, py, rnd() * TAU); }
+    for (let k = 0; k < 9; k++) { const a = rnd() * TAU, lu = Math.cos(a) * (rx + 10), lv = Math.sin(a) * (ry + 10), px = s.x + Math.cos(s.ang) * lu - Math.sin(s.ang) * lv, py = s.y + Math.sin(s.ang) * lu + Math.cos(s.ang) * lv; if (rnd() < .5) add(th.props[0][0], px, py, rnd() * TAU); }
   }
   // ---- scenery (trees, lamps...) in the free land ----
   let tot = 0; for (const p of th.props) tot += p[1];
@@ -2578,7 +2597,7 @@ function fullTrack(id) {
 'use strict';
 // ================= save data =================
 const SAVE_KEY = 'superf1.v1'; // new key: the circuits changed, old records and ghosts no longer apply
-const S = { name: '', server: '', sim: 0, dmg: 0, quali: 1, wx: 1, vib: 1, drs: 1, music: 1, crowd: 1, team: 2, laps: 3, steer: 0, fx: 1, radio: 1, diff: 1, audio: 1, cam: 0, units: 0, touch: 0, best: {}, ghost: {}, medals: {}, champ: null, titles: 0, wins: 0 };
+const S = { extra: 1, name: '', server: '', sim: 0, dmg: 0, quali: 1, wx: 1, vib: 1, drs: 1, music: 1, crowd: 1, team: 2, laps: 3, steer: 0, fx: 1, radio: 1, diff: 1, audio: 1, cam: 0, units: 0, touch: 0, best: {}, ghost: {}, medals: {}, champ: null, titles: 0, wins: 0 };
 try { const raw = localStorage.getItem(SAVE_KEY); if (raw) Object.assign(S, JSON.parse(raw)); } catch (e) { }
 if (S.lang == null) S.lang = langDefault();   // first run: the browser's language
 function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) { } }
@@ -3770,6 +3789,122 @@ function drsWhoosh() {
   beep(1320, .09, .03, 'square');
 }
 
+// ---------- src/ambient.js ----------
+'use strict';
+// ================= extra world animations (Options → Graphics → Extra animations) =================
+// Purely for looks, nothing here touches the race:
+//  - birds: now and then a flock (in a V or loose) or two or three birds cross the screen high
+//    above the circuit, with their shadow on the ground; none at night, fewer in the rain;
+//  - the TV helicopter: it hovers near the left edge of the screen, away from the racing line,
+//    turned towards the player's car, then flies off for a while and comes back.
+const AMB = { birds: [], next: 4, heli: null, heliT: 6 };
+function ambReset() { AMB.birds = []; AMB.next = 3 + Math.random() * 4; AMB.heli = null; AMB.heliT = 5 + Math.random() * 6; }
+
+// ---- birds: world coordinates, height above the ground in pixels ----
+function ambSpawnFlock(g, cam, R) {
+  const a = Math.random() * TAU, x0 = cam.x + Math.cos(a) * R, y0 = cam.y + Math.sin(a) * R;
+  const dir = a + Math.PI + (Math.random() - .5) * 1.1, sp = 42 + Math.random() * 26, h = 55 + Math.random() * 45;
+  const vx = Math.cos(dir) * sp, vy = Math.sin(dir) * sp, flock = Math.random() < .55;
+  const n = flock ? 5 + Math.floor(Math.random() * 8) : 2 + Math.floor(Math.random() * 2);
+  const vshape = flock && Math.random() < .6, bx = -Math.cos(dir), by = -Math.sin(dir), px = -by, py = bx;
+  for (let k = 0; k < n; k++) {
+    let u, v;   // u: behind the leader, v: to the side
+    if (vshape) { const r = Math.ceil(k / 2), side = k % 2 ? 1 : -1; u = r * 9; v = side * r * 8; }
+    else { u = Math.random() * (flock ? 46 : 22); v = (Math.random() - .5) * (flock ? 46 : 20); }
+    AMB.birds.push({ x: x0 + bx * u + px * v, y: y0 + by * u + py * v, h: h + (Math.random() - .5) * 8, vx, vy,
+      ph: Math.random() * TAU, fr: 7 + Math.random() * 3, glide: 0, col: Math.random() < .5 ? '#1c1d24' : '#2b2c35' });
+  }
+}
+function ambStepBirds(dt, g, cam, R) {
+  const night = g.tr.theme.night, wet = g.wet || 0;
+  AMB.next -= dt;
+  if (AMB.next <= 0) {
+    if (!night && Math.random() > wet * .7) ambSpawnFlock(g, cam, R);
+    AMB.next = 9 + Math.random() * 16;
+  }
+  for (const b of AMB.birds) {
+    b.x += b.vx * dt; b.y += b.vy * dt; b.ph += dt * b.fr;
+    if (b.glide > 0) b.glide -= dt; else if (Math.random() < dt * .25) b.glide = .6 + Math.random();   // flap, glide, flap
+  }
+  AMB.birds = AMB.birds.filter(b => Math.hypot(b.x - cam.x, b.y - cam.y) < R + 120);
+}
+function ambDrawBirds(ctx, g, proj) {
+  if (!AMB.birds.length) return;
+  const shadow = !g.tr.theme.night;
+  for (const b of AMB.birds) {   // shadows on the ground, offset like every other shadow
+    if (!shadow) break;
+    const p = proj(b.x, b.y), x = Math.round(p[0] + b.h * SH_DX * .6), y = Math.round(p[1] + b.h * SH_DY * .6);
+    ctx.fillStyle = 'rgba(0,0,0,.16)'; ctx.fillRect(x - 2, y, 5, 1);
+  }
+  for (const b of AMB.birds) {
+    const p = proj(b.x, b.y), x = Math.round(p[0]), y = Math.round(p[1] - b.h * SQ);
+    if (x < -8 || x > VW + 8 || y < -8 || y > VH + 8) continue;
+    const up = b.glide > 0 ? 0 : Math.sin(b.ph) > 0 ? 1 : -1;   // wings up, level, down
+    ctx.fillStyle = b.col;
+    ctx.fillRect(x, y, 1, 1);                                     // body
+    ctx.fillRect(x - 2, y - up, 2, 1); ctx.fillRect(x + 1, y - up, 2, 1);   // wings
+    if (up) { ctx.fillRect(x - 3, y - up * 2, 1, 1); ctx.fillRect(x + 3, y - up * 2, 1, 1); }
+    else { ctx.fillRect(x - 3, y, 1, 1); ctx.fillRect(x + 3, y, 1, 1); }
+  }
+}
+
+// ---- TV helicopter: screen coordinates (it stays at the edge of the view) ----
+function ambStepHeli(dt, g, f, proj) {
+  let H = AMB.heli;
+  if (!H) {
+    AMB.heliT -= dt; if (AMB.heliT > 0) return;
+    H = AMB.heli = { x: -40, y: VH * (VW < 320 ? .42 : .6), ang: 0, rot: 0, t: 0, stay: 22 + Math.random() * 18, leave: false, blink: 0 };
+  }
+  H.t += dt; H.rot += dt * 38; H.blink += dt;
+  if (H.t > H.stay) H.leave = true;
+  const tx = H.leave ? -60 : Math.max(26, VW * .07), ty = VH * ((VW < 320 ? .42 : .6) + Math.sin(H.t * .23) * .07) + Math.sin(H.t * 1.1) * 2;
+  const k = 1 - Math.exp(-dt * (H.leave ? .9 : .6));
+  H.x += (tx - H.x) * k; H.y += (ty - H.y) * k;
+  if (H.leave && H.x < -50) { AMB.heli = null; AMB.heliT = 18 + Math.random() * 20; return; }
+  const p = proj(f.x, f.y), want = Math.atan2(p[1] - H.y, p[0] - H.x);   // the camera looks at the player
+  H.ang += angDiff(want, H.ang) * (1 - Math.exp(-dt * 2));
+}
+function ambDrawHeli(ctx, g) {
+  const H = AMB.heli; if (!H) return;
+  const night = g.tr.theme.night;
+  const body = (dx, dy, col, alpha) => {
+    ctx.save(); ctx.translate(Math.round(H.x + dx), Math.round(H.y + dy)); ctx.rotate(H.ang); ctx.globalAlpha = alpha;
+    ctx.fillStyle = col;
+    ctx.fillRect(-21, -1, 15, 2);                                   // tail boom
+    ctx.fillRect(-23, -4, 3, 8);                                     // tail fin / rotor
+    ctx.beginPath(); ctx.ellipse(0, 0, 8, 5, 0, 0, TAU); ctx.fill();   // cabin
+    ctx.restore();
+  };
+  // shadow on the ground, far below
+  if (!night) body(22, 34, '#000', .16);
+  ctx.save(); ctx.translate(Math.round(H.x), Math.round(H.y)); ctx.rotate(H.ang);
+  ctx.fillStyle = '#2a2d36'; ctx.fillRect(-4, -6, 9, 1); ctx.fillRect(-4, 5, 9, 1);   // skids
+  ctx.fillStyle = '#e8e4da'; ctx.fillRect(-21, -1, 15, 2);
+  ctx.fillStyle = '#d9372e'; ctx.fillRect(-23, -4, 3, 8); ctx.fillRect(-14, -1, 3, 2);
+  ctx.fillStyle = '#f0ede4'; ctx.beginPath(); ctx.ellipse(0, 0, 8, 5, 0, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#d9372e'; ctx.fillRect(-7, -1, 11, 2);                              // stripe
+  ctx.fillStyle = '#3a5a78'; ctx.beginPath(); ctx.ellipse(4, 0, 4, 3.6, 0, -1.3, 1.3); ctx.fill();   // windscreen
+  ctx.fillStyle = '#1b1b20'; ctx.fillRect(7, 2, 3, 3);                                  // camera pod
+  if ((H.blink % 1) < .5) { ctx.fillStyle = '#ff3a2a'; ctx.fillRect(8, 3, 1, 1); }      // recording
+  // main rotor: two blades turning fast, with a faint disc
+  ctx.globalAlpha = .12; ctx.fillStyle = '#e8eef5'; ctx.beginPath(); ctx.arc(0, 0, 15, 0, TAU); ctx.fill();
+  ctx.globalAlpha = .7; ctx.strokeStyle = '#2a2d36'; ctx.lineWidth = 1.4;
+  for (let k = 0; k < 2; k++) { const a = H.rot + k * Math.PI / 2; ctx.beginPath(); ctx.moveTo(-Math.cos(a) * 15, -Math.sin(a) * 15); ctx.lineTo(Math.cos(a) * 15, Math.sin(a) * 15); ctx.stroke(); }
+  ctx.globalAlpha = 1; ctx.fillStyle = '#2a2d36'; ctx.fillRect(-1, -1, 2, 2);
+  if (night) { ctx.fillStyle = (H.blink % .8) < .15 ? '#ff4040' : '#5a1a1a'; ctx.fillRect(-23, -1, 1, 1); }   // anti-collision light
+  ctx.restore();
+}
+
+function ambDraw(dt, g, f, proj) {
+  if (!S.extra || !g || !g.tr) { if (AMB.birds.length || AMB.heli) ambReset(); return; }
+  const cam = g.cam, R = Math.hypot(VW / 2, VH / SQ / 2) + 50;
+  if (!g.paused) { ambStepBirds(dt, g, cam, R); ambStepHeli(dt, g, f, proj); }
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ambDrawBirds(ctx, g, proj);
+  if (!g.demo) ambDrawHeli(ctx, g);
+  ctx.restore();
+}
+
 // ---------- src/game.js ----------
 'use strict';
 // ================= game state =================
@@ -3784,7 +3919,7 @@ function makeRace(opts) {
   g.onCar = g.sim || g.dmg ? (c => { if (g.sim) c.fuel = FUEL_START; if (g.dmg) c.hp = 100; }) : null;
   g.wet = g.demo ? (Math.random() < .25 ? .8 : 0) : opts.net || g.mode === 'tt' ? 0 : (opts.wx || 0);
   skyInit(g, opts);
-  G = g; parts.length = 0; FLASH.length = 0; radioStop(); boardStop(); rainReset(); DRSFX.lines.length = 0; DRSFX.flash = 0; HIT.tgt = HIT.a = 0;
+  G = g; parts.length = 0; FLASH.length = 0; radioStop(); boardStop(); rainReset(); DRSFX.lines.length = 0; DRSFX.flash = 0; HIT.tgt = HIT.a = 0; ambReset();
   g.passT = new Float32Array(tr.n); g.passLap = new Int16Array(tr.n).fill(-1);
   const diff = DIFF[S.diff].k;
   if (g.mode === 'tt') {
@@ -4100,6 +4235,7 @@ function render(dt) {
   for (const q of parts) if (q.z !== 1) { const p = proj(q.x, q.y); ctx.fillStyle = q.c; ctx.fillRect(Math.round(p[0]), Math.round(p[1] - 3), 2, 2); }
   if (tr.theme.night) { ctx.fillStyle = 'rgba(10,14,40,.18)'; ctx.fillRect(0, 0, VW, VH); }
   dmgDraw(proj);
+  ambDraw(dt, g, f, proj);
   skyDraw(proj);
   rainDraw(dt, g, f);
   drsDraw(dt, f, proj);
@@ -4856,6 +4992,7 @@ function showSettings() {
       row(loc('ui.set.steer'), (STEER[S.steer] || STEER[0]).d, 'steer', STEER.map(x => x.n), true) +
       '<p class="note">' + loc('ui.set.steerNote') + '</p>',
     () => row(loc('ui.set.cam'), loc('ui.set.camD'), 'cam', [loc('ui.set.camFollow'), loc('ui.set.camFixed')]) +
+      row(loc('ui.set.extra'), loc('ui.set.extraD'), 'extra', OO) +
       row(loc('ui.set.units'), loc('ui.set.unitsD'), 'units', ['km/h', 'mph']),
     () => row(loc('ui.set.audio'), loc('ui.set.audioD'), 'audio', OO) + row(loc('ui.set.music'), loc('ui.set.musicD'), 'music', OO) + row(loc('ui.set.crowd'), loc('ui.set.crowdD'), 'crowd', OO) +
       row(loc('ui.set.radio'), loc('ui.set.radioD'), 'radio', [loc('ui.set.radioMute'), loc('ui.set.radioOn'), loc('ui.set.radioVoice')]),
