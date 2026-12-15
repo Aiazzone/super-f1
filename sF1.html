@@ -3808,8 +3808,9 @@ function drsWhoosh() {
 // Purely for looks, nothing here touches the race:
 //  - birds: now and then a flock (in a V or loose) or two or three birds cross the screen high
 //    above the circuit, with their shadow on the ground; none at night, fewer in the rain;
-//  - the TV helicopter: it hovers near the left edge of the screen, away from the racing line,
-//    turned towards the player's car, then flies off for a while and comes back;
+//  - the TV helicopter: it films the player from the left edge, comes closer to the track, flies
+//    ahead of the car, climbs and comes down, leaning in the turns, then leaves by the top or the
+//    bottom of the screen and comes back later;
 //  - seagulls instead of small birds at the seaside circuit, butterflies over the grass of the park;
 //  - an advertising blimp that crosses the sky slowly, with its big shadow on the ground;
 //  - aerobatic jets with coloured smoke trails over the grid at the start and when you finish;
@@ -3820,36 +3821,43 @@ const AMB = { birds: [], next: 4, heli: null, heliT: 6, blimp: null, blimpT: 25,
   conf: [], smoke: [], flies: [], deb: [], wind: 0, t: 0 };
 function ambReset() {
   Object.assign(AMB, { birds: [], next: 3 + Math.random() * 4, heli: null, heliT: 5 + Math.random() * 6, blimp: null, blimpT: 20 + Math.random() * 25,
-    jets: [], jetStart: false, jetEnd: false, conf: [], smoke: [], flies: [], deb: [], wind: Math.random() * TAU, t: 0 });
+    jets: [], jetStart: false, jetEnd: false, conf: [], smoke: [], flies: [], deb: [], wind: Math.random() * TAU, t: 0, lcx: null, lcy: null });
 }
 
 // ---- birds: world coordinates, height above the ground in pixels ----
+// High up, birds would cross the view in a second at racing speed and nobody would see them: they
+// drift along with the camera (BIRD_DRIFT of its motion), like things far away, and are spawned
+// mostly ahead of the car, so the player drives towards them.
+const BIRD_DRIFT = .72;
 function ambSpawnFlock(g, cam, R) {
-  const a = Math.random() * TAU, x0 = cam.x + Math.cos(a) * R, y0 = cam.y + Math.sin(a) * R;
-  const dir = a + Math.PI + (Math.random() - .5) * 1.1, sp = 42 + Math.random() * 26, h = 55 + Math.random() * 45;
+  const f = g.focus || g.cars[0], fwd = f ? f.ang : 0, a = Math.random() < .7 ? fwd + (Math.random() - .5) * 1.6 : Math.random() * TAU;
+  const x0 = cam.x + Math.cos(a) * R * .9, y0 = cam.y + Math.sin(a) * R * .9;
+  const dir = a + Math.PI + (Math.random() - .5) * 1.4, gull = g.tr.def.id === 'riva', sp = (gull ? 26 : 34) + Math.random() * 20, h = 50 + Math.random() * 40;
   const vx = Math.cos(dir) * sp, vy = Math.sin(dir) * sp, flock = Math.random() < .55;
-  const n = g.tr.def.id === 'riva' ? 2 + Math.floor(Math.random() * 3) : flock ? 5 + Math.floor(Math.random() * 8) : 2 + Math.floor(Math.random() * 2);
-  const gull = g.tr.def.id === 'riva', vshape = !gull && flock && Math.random() < .6, bx = -Math.cos(dir), by = -Math.sin(dir), px = -by, py = bx;
+  const n = gull ? 2 + Math.floor(Math.random() * 3) : flock ? 5 + Math.floor(Math.random() * 8) : 2 + Math.floor(Math.random() * 2);
+  const vshape = !gull && flock && Math.random() < .6, bx = -Math.cos(dir), by = -Math.sin(dir), px = -by, py = bx;
   for (let k = 0; k < n; k++) {
     let u, v;   // u: behind the leader, v: to the side
-    if (vshape) { const r = Math.ceil(k / 2), side = k % 2 ? 1 : -1; u = r * 9; v = side * r * 8; }
-    else { u = Math.random() * (flock ? 46 : 22); v = (Math.random() - .5) * (flock ? 46 : 20); }
+    if (vshape) { const r = Math.ceil(k / 2), side = k % 2 ? 1 : -1; u = r * 11; v = side * r * 10; }
+    else { u = Math.random() * (flock ? 56 : 26); v = (Math.random() - .5) * (flock ? 56 : 24); }
     AMB.birds.push({ x: x0 + bx * u + px * v, y: y0 + by * u + py * v, h: h + (Math.random() - .5) * 8, vx, vy,
       ph: Math.random() * TAU, fr: gull ? 4 : 7 + Math.random() * 3, glide: 0, gull, col: gull ? '#f4f4ee' : Math.random() < .5 ? '#1c1d24' : '#2b2c35' });
   }
 }
 function ambStepBirds(dt, g, cam, R) {
   const night = g.tr.theme.night, wet = g.wet || 0;
+  const dx = AMB.lcx == null ? 0 : cam.x - AMB.lcx, dy = AMB.lcy == null ? 0 : cam.y - AMB.lcy; AMB.lcx = cam.x; AMB.lcy = cam.y;
+  const jump = Math.hypot(dx, dy) > 300;   // a restart or a new race: no drift
   AMB.next -= dt;
   if (AMB.next <= 0) {
-    if (!night && Math.random() > wet * .7) ambSpawnFlock(g, cam, R);
-    AMB.next = 9 + Math.random() * 16;
+    if (!night && Math.random() > wet * .6) ambSpawnFlock(g, cam, R);
+    AMB.next = 7 + Math.random() * 11;
   }
   for (const b of AMB.birds) {
-    b.x += b.vx * dt; b.y += b.vy * dt; b.ph += dt * b.fr;
+    b.x += b.vx * dt + (jump ? 0 : dx * BIRD_DRIFT); b.y += b.vy * dt + (jump ? 0 : dy * BIRD_DRIFT); b.ph += dt * b.fr;
     if (b.glide > 0) b.glide -= dt; else if (Math.random() < dt * (b.gull ? .6 : .25)) b.glide = b.gull ? 1.5 + Math.random() * 2 : .6 + Math.random();   // flap, glide, flap
   }
-  AMB.birds = AMB.birds.filter(b => Math.hypot(b.x - cam.x, b.y - cam.y) < R + 120);
+  AMB.birds = AMB.birds.filter(b => Math.hypot(b.x - cam.x, b.y - cam.y) < R + 140);
 }
 function ambDrawBirds(ctx, g, proj) {
   if (!AMB.birds.length) return;
@@ -3857,58 +3865,95 @@ function ambDrawBirds(ctx, g, proj) {
   for (const b of AMB.birds) {   // shadows on the ground, offset like every other shadow
     if (!shadow) break;
     const p = proj(b.x, b.y), x = Math.round(p[0] + b.h * SH_DX * .6), y = Math.round(p[1] + b.h * SH_DY * .6);
-    ctx.fillStyle = 'rgba(0,0,0,.16)'; ctx.fillRect(x - 2, y, 5, 1);
+    ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.fillRect(x - 3, y, 7, 1);
   }
   for (const b of AMB.birds) {
     const p = proj(b.x, b.y), x = Math.round(p[0]), y = Math.round(p[1] - b.h * SQ);
-    if (x < -8 || x > VW + 8 || y < -8 || y > VH + 8) continue;
+    if (x < -10 || x > VW + 10 || y < -10 || y > VH + 10) continue;
     const up = b.glide > 0 ? 0 : Math.sin(b.ph) > 0 ? 1 : -1;   // wings up, level, down
     ctx.fillStyle = b.col;
-    if (b.gull) {   // seagull: white, wider wings with dark tips
-      ctx.fillRect(x - 1, y, 3, 1); ctx.fillRect(x - 4, y - up, 3, 1); ctx.fillRect(x + 2, y - up, 3, 1);
-      ctx.fillStyle = '#3a3c44'; ctx.fillRect(x - 5, y - up * 2, 1, 1); ctx.fillRect(x + 5, y - up * 2, 1, 1); continue;
+    if (b.gull) {   // seagull: white, wide wings with dark tips
+      ctx.fillRect(x - 1, y, 3, 2); ctx.fillRect(x - 5, y - up, 4, 1); ctx.fillRect(x + 2, y - up, 4, 1);
+      ctx.fillStyle = '#3a3c44'; ctx.fillRect(x - 6, y - up * 2, 1, 1); ctx.fillRect(x + 6, y - up * 2, 1, 1); continue;
     }
-    ctx.fillRect(x, y, 1, 1);                                     // body
-    ctx.fillRect(x - 2, y - up, 2, 1); ctx.fillRect(x + 1, y - up, 2, 1);   // wings
-    if (up) { ctx.fillRect(x - 3, y - up * 2, 1, 1); ctx.fillRect(x + 3, y - up * 2, 1, 1); }
-    else { ctx.fillRect(x - 3, y, 1, 1); ctx.fillRect(x + 3, y, 1, 1); }
+    ctx.fillRect(x, y, 2, 2);                                     // body
+    ctx.fillRect(x - 3, y - up, 3, 1); ctx.fillRect(x + 2, y - up, 3, 1);   // wings
+    if (up) { ctx.fillRect(x - 4, y - up * 2, 1, 1); ctx.fillRect(x + 5, y - up * 2, 1, 1); }
+    else { ctx.fillRect(x - 4, y + 1, 1, 1); ctx.fillRect(x + 5, y + 1, 1, 1); }
   }
 }
 
-// ---- TV helicopter: screen coordinates (it stays at the edge of the view) ----
+// ---- TV helicopter: screen coordinates ----
+// It flies with simple physics (it accelerates towards a target point and brakes), leans into the
+// turns and dips its nose when it speeds up. A random plan of moves, one after the other:
+//  hover    at the left edge, away from the racing line, filming the player;
+//  close    a bit nearer the track;
+//  lead     ahead of the player, above the car, still filming it;
+//  and now and then it climbs or comes down (smaller or bigger, shadow farther or nearer);
+//  exit     it turns to the top or the bottom of the screen and leaves fast; it comes back later.
+function heliPlace(H, mode) {
+  const narrow = VW < 320;
+  H.mode = mode; H.mt = 0;
+  if (mode === 'hover') { H.tx = Math.max(24, VW * .07); H.ty = VH * (narrow ? .42 : .5 + Math.random() * .22); H.dur = 6 + Math.random() * 8; }
+  else if (mode === 'close') { H.tx = VW * (narrow ? .14 : .2 + Math.random() * .06); H.ty = VH * (narrow ? .45 : .45 + Math.random() * .25); H.dur = 4 + Math.random() * 4; }
+  else if (mode === 'lead') { H.tx = VW * (narrow ? .28 : .3 + Math.random() * .08); H.ty = VH * (.2 + Math.random() * .08); H.dur = 4 + Math.random() * 5; }
+  else if (mode === 'exit') { H.up = Math.random() < .5; H.dur = 99; }
+  if (Math.random() < .5) H.th = .7 + Math.random() * .7;   // change height: .7 low ... 1.4 high
+}
 function ambStepHeli(dt, g, f, proj) {
   let H = AMB.heli;
   if (!H) {
     AMB.heliT -= dt; if (AMB.heliT > 0) return;
-    H = AMB.heli = { x: -40, y: VH * (VW < 320 ? .42 : .6), ang: 0, rot: 0, t: 0, stay: 22 + Math.random() * 18, leave: false, blink: 0 };
+    H = AMB.heli = { x: -40, y: VH * .55, vx: 70, vy: 0, ang: 0, bank: 0, pitch: 0, h: 1, th: 1, rot: 0, t: 0, blink: 0, life: 30 + Math.random() * 30 };
+    heliPlace(H, 'hover');
   }
-  H.t += dt; H.rot += dt * 38; H.blink += dt;
-  if (H.t > H.stay) H.leave = true;
-  const tx = H.leave ? -60 : Math.max(26, VW * .07), ty = VH * ((VW < 320 ? .42 : .6) + Math.sin(H.t * .23) * .07) + Math.sin(H.t * 1.1) * 2;
-  const k = 1 - Math.exp(-dt * (H.leave ? .9 : .6));
-  H.x += (tx - H.x) * k; H.y += (ty - H.y) * k;
-  if (H.leave && H.x < -50) { AMB.heli = null; AMB.heliT = 18 + Math.random() * 20; return; }
-  const p = proj(f.x, f.y), want = Math.atan2(p[1] - H.y, p[0] - H.x);   // the camera looks at the player
-  H.ang += angDiff(want, H.ang) * (1 - Math.exp(-dt * 2));
+  H.t += dt; H.mt += dt; H.rot += dt * 38; H.blink += dt;
+  H.h += (H.th - H.h) * (1 - Math.exp(-dt * .8));
+  // next move
+  if (H.mode !== 'exit' && H.mt > H.dur) {
+    if (H.t > H.life) heliPlace(H, 'exit');
+    else { const r = Math.random(); heliPlace(H, r < .38 ? 'hover' : r < .68 ? 'close' : 'lead'); }
+  }
+  let ax, ay;
+  if (H.mode === 'exit') {   // nose up or down the screen, full speed
+    ax = (H.up ? 0 : 0) - H.vx * .6; ay = (H.up ? -1 : 1) * 160;
+  } else {                   // spring towards the target, the further the stronger, with braking
+    const ex = H.tx - H.x, ey = H.ty - H.y + Math.sin(H.t * 1.1) * 3;
+    ax = ex * 2.2 - H.vx * 2.1; ay = ey * 2.2 - H.vy * 2.1;
+    const a = Math.hypot(ax, ay), amax = 140; if (a > amax) { ax *= amax / a; ay *= amax / a; }
+  }
+  H.vx += ax * dt; H.vy += ay * dt;
+  const sp = Math.hypot(H.vx, H.vy), vmax = H.mode === 'exit' ? 190 : 110; if (sp > vmax) { H.vx *= vmax / sp; H.vy *= vmax / sp; }
+  H.x += H.vx * dt; H.y += H.vy * dt;
+  if (H.mode === 'exit' && (H.y < -50 || H.y > VH + 50)) { AMB.heli = null; AMB.heliT = 15 + Math.random() * 20; return; }
+  // heading: along the way when it moves fast, else turned to film the player
+  const p = proj(f.x, f.y), look = Math.atan2(p[1] - H.y, p[0] - H.x), move = Math.atan2(H.vy, H.vx);
+  const want = H.mode === 'exit' ? move : sp > 55 ? move : look;
+  H.ang += angDiff(want, H.ang) * (1 - Math.exp(-dt * (H.mode === 'exit' ? 3 : 2)));
+  // lean: sideways with the acceleration across the heading, nose down when speeding up
+  // (a helicopter moves by tilting its rotor: it leans towards where it is going, more the faster it goes)
+  const c = Math.cos(H.ang), s = Math.sin(H.ang), side = -ax * s + ay * c, along = ax * c + ay * s;
+  const vside = -H.vx * s + H.vy * c, vfwd = H.vx * c + H.vy * s;
+  H.bank += (clamp(side / 120 + vside / 90, -.7, .7) - H.bank) * (1 - Math.exp(-dt * 4));
+  H.pitch += (clamp(along / 160 + vfwd / 260, -.45, .45) - H.pitch) * (1 - Math.exp(-dt * 4));
 }
 function ambDrawHeli(ctx, g) {
   const H = AMB.heli; if (!H) return;
-  const night = g.tr.theme.night;
-  const body = (dx, dy, col, alpha) => {
-    ctx.save(); ctx.translate(Math.round(H.x + dx), Math.round(H.y + dy)); ctx.rotate(H.ang); ctx.globalAlpha = alpha;
-    ctx.fillStyle = col;
-    ctx.fillRect(-21, -1, 15, 2);                                   // tail boom
-    ctx.fillRect(-23, -4, 3, 8);                                     // tail fin / rotor
-    ctx.beginPath(); ctx.ellipse(0, 0, 8, 5, 0, 0, TAU); ctx.fill();   // cabin
+  const night = g.tr.theme.night, sc = .75 + H.h * .3, sy = 1 - Math.abs(H.bank) * .45, sx = 1 - Math.abs(H.pitch) * .25;
+  // shadow on the ground: farther and fainter the higher it flies
+  if (!night) {
+    ctx.save(); ctx.translate(Math.round(H.x + 22 * H.h), Math.round(H.y + 34 * H.h)); ctx.rotate(H.ang); ctx.scale(sc * .9 * sx, sc * .9 * sy);
+    ctx.globalAlpha = .2 - H.h * .05; ctx.fillStyle = '#000';
+    ctx.fillRect(-21, -1, 15, 2); ctx.fillRect(-23, -4, 3, 8); ctx.beginPath(); ctx.ellipse(0, 0, 8, 5, 0, 0, TAU); ctx.fill();
     ctx.restore();
-  };
-  // shadow on the ground, far below
-  if (!night) body(22, 34, '#000', .16);
-  ctx.save(); ctx.translate(Math.round(H.x), Math.round(H.y)); ctx.rotate(H.ang);
+  }
+  ctx.save(); ctx.translate(Math.round(H.x), Math.round(H.y)); ctx.rotate(H.ang); ctx.scale(sc * sx, sc * sy);
+  const lean = H.bank > 0 ? 1 : -1;   // the lower side of a leaning body is in shade
   ctx.fillStyle = '#2a2d36'; ctx.fillRect(-4, -6, 9, 1); ctx.fillRect(-4, 5, 9, 1);   // skids
   ctx.fillStyle = '#e8e4da'; ctx.fillRect(-21, -1, 15, 2);
   ctx.fillStyle = '#d9372e'; ctx.fillRect(-23, -4, 3, 8); ctx.fillRect(-14, -1, 3, 2);
   ctx.fillStyle = '#f0ede4'; ctx.beginPath(); ctx.ellipse(0, 0, 8, 5, 0, 0, TAU); ctx.fill();
+  if (Math.abs(H.bank) > .12) { ctx.fillStyle = 'rgba(40,44,60,.35)'; ctx.beginPath(); ctx.ellipse(0, lean * 2.5, 8, 2.5, 0, 0, TAU); ctx.fill(); }
   ctx.fillStyle = '#d9372e'; ctx.fillRect(-7, -1, 11, 2);                              // stripe
   ctx.fillStyle = '#3a5a78'; ctx.beginPath(); ctx.ellipse(4, 0, 4, 3.6, 0, -1.3, 1.3); ctx.fill();   // windscreen
   ctx.fillStyle = '#1b1b20'; ctx.fillRect(7, 2, 3, 3);                                  // camera pod

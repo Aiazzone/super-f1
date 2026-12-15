@@ -4,6 +4,22 @@ Every change to the game must be recorded here, newest first.
 Since 2026-12-14 (part 4) the code lives in `index.html`, `css/` and `src/`; `sF1.html` is generated
 by `tools/build.py`. See `README.md`.
 
+## 2026-12-15 (part 8)
+
+### A livelier TV helicopter
+- It now flies with simple physics (it speeds up towards a point and brakes) and follows a random
+  plan of moves: filming from the left edge, coming closer to the track, flying ahead of the
+  player above the car, then leaving fast by the top or the bottom of the screen, nose first.
+- It leans into its moves like a real helicopter (sideways when it slides, nose down when it
+  speeds up), with the lower side in shade.
+- Now and then it climbs or comes down: higher it looks smaller, with the shadow farther away and
+  fainter; lower it looks bigger.
+
+### Birds you can actually see
+- At racing speed the birds crossed the view in about a second, so they were never seen. They
+  now drift along with the camera like things far away, appear mostly ahead of the car, come more
+  often (every 7-18 s) and are bigger. In a test lap they were on screen about a third of the time.
+
 ## 2026-12-15 (part 7)
 
 ### New invented sponsors with pixel logos
