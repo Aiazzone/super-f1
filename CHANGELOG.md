@@ -4,6 +4,47 @@ Every change to the game must be recorded here, newest first.
 Since 2026-12-14 (part 4) the code lives in `index.html`, `css/` and `src/`; `sF1.html` is generated
 by `tools/build.py`. See `README.md`.
 
+## 2026-12-15 (part 9)
+
+### The 2026 calendar: 24 real circuits
+- 20 new circuits, and the 4 original ones now follow the real layouts too: Monza, Monte Carlo,
+  Sakhir and Marina Bay (they keep their ids, so the LAN lobby and the saves still work).
+  `TRACKS` is in the order of the 2026 calendar, from Albert Park to Yas Island.
+- The centre lines come from the GeoJSON files of bacinger/f1-circuits (MIT licence, credited in
+  the README). `tools/make_circuits.py` turns them into `src/circuits.js` at 2.2 px per metre,
+  opens corners that are too tight for the game's car and pushes apart the parallel sections that
+  are too close for the wider track, a little at a time (averaged moves, at most 2 px a round).
+- The points are stored as whole pixels; at load they are smoothed, because the rounding jitter
+  made straights look bent and left no room for the pit lane.
+- The pit lane is now placed on whichever side of the start/finish straight has more room.
+  Every circuit has a pit lane; Monte Carlo and Miami only have room for three garages.
+- Records, medals and ghosts of the four old layouts are cleared once (`S.trk`), and a
+  championship in progress starts again.
+
+### Countries and flags
+- `src/flags.js`: pixel flags for the 21 countries of the calendar, from 9 x 6 px upwards.
+- Each circuit shows its flag and country name in the track cards, the championship calendar,
+  the loading screen and the LAN lobby.
+- The country's name and its flag are painted on the run-off in three places of the lap.
+- The flags on the grandstand roofs are mostly the country's flag.
+- Gulls fly at seaside circuits, butterflies and leaves at park circuits, sand at desert ones
+  (checked by theme instead of by circuit).
+
+### Championship length
+- New option "Championship": 4 Grands Prix (the four classic circuits) or the full 24-race
+  calendar. The chosen calendar is stored with the championship.
+
+### Aerobatic jets and blimp
+- The jets are drawn in more detail: swept wings, tail planes, canopy, wing tips and a stripe, and
+  a shadow on the ground. Their smoke uses the colours of the host country's flag.
+- The blimp is twice as big and flies along the side of the screen (right, or left when the
+  helicopter is not around), so it does not cover the track.
+
+### Start lights in pixel art
+- The big start lights are now a pixel-art picture drawn on a canvas and scaled by whole pixels:
+  five units with bevelled edges and bolts, lamps with rim, hood, LED dots, highlight and a red
+  glow when lit, on a striped gantry.
+
 ## 2026-12-15 (part 8)
 
 ### A livelier TV helicopter

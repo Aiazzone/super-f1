@@ -16,8 +16,13 @@ const FUEL_LAP = 11;              // % of the tank per lap at full throttle
 const TYRE_LAP = 7.5;            // % of tread per lap, before slides and lock-ups
 const FUEL_FULL_T = 3, TYRE_T = .9;    // a full tank takes 3 s (linear); tyres are changed meanwhile
 // ---- geometry, computed once per circuit (placeProps) ----
+// the pit lane runs beside the start/finish straight, on the side where it fits best
 function pitLane(tr) {
-  const N = tr.n, s = tr.wp[N - 30] >= tr.wn[N - 30] ? 1 : -1, W = i => wallAt(tr, i, s);
+  const pref = tr.wp[tr.n - 30] >= tr.wn[tr.n - 30] ? 1 : -1, A = pitLaneSide(tr, pref), B = pitLaneSide(tr, -pref);
+  return !B || (A && A.L >= B.L * .8) ? A : B;
+}
+function pitLaneSide(tr, s) {
+  const N = tr.n, W = i => wallAt(tr, i, s);
   const P = (i, d) => [tr.x[i] + tr.nx[i] * s * d, tr.y[i] + tr.ny[i] * s * d];
   const ok = i => {
     i = ((i % N) + N) % N; const j = (i + 1) % N, a = P(i, W(i) + LANE + 6), b = P(j, W(j) + LANE + 6);

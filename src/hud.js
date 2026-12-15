@@ -80,7 +80,7 @@ function updateHUD() {
   hud.corner.hidden = !shown;
   // lights / countdown
   hud.lights.hidden = g.phase !== 'lights';
-  if (g.phase === 'lights') { const ls = hud.lights.querySelectorAll('.pod'); for (let k = 0; k < 5; k++) ls[k].classList.toggle('on', k < g.lightsOn); }
+  if (g.phase === 'lights') drawLights(g.lightsOn);
   hud.tc.style.visibility = g.phase === 'lights' ? 'hidden' : '';
   simHUD(p);
   // weather and DRS
@@ -102,3 +102,47 @@ function updateHUD() {
 }
 let toastT = 0;
 function toast(msg, cls) { const t = $('toast'); t.textContent = msg; t.className = 'on' + (cls ? ' ' + cls : ''); toastT = 1.8; }
+
+// ---- start lights, pixel art: a gantry with five units of four lamps; the lower two of each unit
+// light up red one unit at a time. Drawn at 154 x 70 px and scaled by a whole number on screen.
+const LIGHTS = { on: -1, w: 0 };
+function drawLights(n) {
+  const cv = $('h-lightc'), sc = Math.max(2, Math.min(4, Math.floor(Math.min(innerWidth * .46, innerHeight * .5) / 154)));
+  if (LIGHTS.w !== sc) { LIGHTS.w = sc; cv.style.width = 154 * sc + 'px'; cv.style.height = 70 * sc + 'px'; LIGHTS.on = -1; }
+  if (LIGHTS.on === n) return; LIGHTS.on = n;
+  const g = cv.getContext('2d'), R = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+  g.clearRect(0, 0, 154, 70);
+  // gantry beam behind the units: red and black stripes, a light top edge, a dark bottom edge, bolts
+  R(0, 30, 154, 9, '#1b1b20');
+  for (let x = 0; x < 154; x += 12) R(x + 8, 31, 4, 7, '#c8161e');
+  R(0, 30, 154, 1, '#4a4d58'); R(0, 38, 154, 1, '#0a0a0d');
+  for (let k = 0; k < 5; k++) {
+    const X = 4 + k * 30, Y = 2, W = 26, H = 66, lit = k < n;
+    // unit body with bevelled edges
+    R(X + 1, Y, W - 2, H, '#0d0e12'); R(X, Y + 1, W, H - 2, '#0d0e12');
+    R(X + 1, Y + 1, W - 2, H - 2, '#17181e');
+    R(X + 2, Y + 1, W - 4, 1, '#3a3d48'); R(X + 1, Y + 2, 1, H - 4, '#2c2f38');           // light edges
+    R(X + 2, Y + H - 2, W - 4, 1, '#07070a'); R(X + W - 2, Y + 2, 1, H - 4, '#0a0a0d');   // dark edges
+    R(X + 3, Y + 3, 1, 1, '#5a5d68'); R(X + W - 4, Y + 3, 1, 1, '#5a5d68'); R(X + 3, Y + H - 4, 1, 1, '#3a3d48'); R(X + W - 4, Y + H - 4, 1, 1, '#3a3d48');   // bolts
+    for (let r = 0; r < 4; r++) {
+      const cx = X + 13, cy = Y + 9 + r * 16, on = lit && r >= 2;
+      lamp(g, cx, cy, on);
+    }
+  }
+}
+// one lamp, 14 px across: a rim, the lens with shading, a hood over the top half, a highlight
+function lamp(g, cx, cy, on) {
+  const disc = (r, c) => { g.fillStyle = c; for (let y = -r; y <= r; y++) { const w = Math.floor(Math.sqrt(r * r - y * y + r * .8)); g.fillRect(cx - w, cy + y, w * 2 + 1, 1); } };
+  if (on) { g.globalAlpha = .28; disc(9, '#ff3020'); g.globalAlpha = .45; disc(8, '#ff4a30'); g.globalAlpha = 1; }   // glow
+  disc(7, '#050506');                                     // rim
+  disc(6, on ? '#9a0a0e' : '#2a0b0d');                    // lens, darker edge
+  disc(5, on ? '#e8161c' : '#3a1013');
+  g.fillStyle = on ? '#ff4a3a' : '#461417'; for (let y = -3; y <= 2; y++) g.fillRect(cx - 3 - (y < 0 ? y + 3 : 0) + 0, cy + y, 6 + (y < 0 ? 0 : 0), 1);   // brighter middle
+  if (on) { g.fillStyle = '#ff9a86'; g.fillRect(cx - 2, cy - 2, 4, 3); g.fillStyle = '#ffe2d8'; g.fillRect(cx - 1, cy - 1, 2, 1); }
+  // lens dots (the LED grid)
+  g.fillStyle = on ? 'rgba(255,220,200,.35)' : 'rgba(0,0,0,.35)'; for (let y = -4; y <= 4; y += 2) for (let x = -4; x <= 4; x += 2) if (x * x + y * y <= 20) g.fillRect(cx + x, cy + y, 1, 1);
+  // hood: a dark lip over the top of the lamp
+  g.fillStyle = '#0a0a0d'; g.fillRect(cx - 6, cy - 8, 13, 2); g.fillStyle = '#2c2f38'; g.fillRect(cx - 6, cy - 8, 13, 1);
+  // highlight on the glass
+  g.fillStyle = on ? 'rgba(255,255,255,.85)' : 'rgba(255,255,255,.18)'; g.fillRect(cx - 4, cy - 4, 2, 1); g.fillRect(cx - 4, cy - 3, 1, 1);
+}

@@ -16,8 +16,8 @@ const ACTIONS = {
   set: () => showSettings(),
   pick: v => { startGame(Object.assign({}, pending, { track: v, stage: pending.mode !== 'tt' && S.quali ? 'quali' : null })); },
   laps: v => { S.laps = +v; save(); showTracks(); },
-  startChamp: () => { const r = S.champ.round; startGame({ mode: 'champ', track: TRACKS[r].id, stage: S.quali ? 'quali' : null }); },
-  newChamp: () => { S.champ = { round: 0, pts: TEAMS.map(() => 0), res: [] }; save(); showChamp(); },
+  startChamp: () => { const r = S.champ.round; startGame({ mode: 'champ', track: champCal()[r].id, stage: S.quali ? 'quali' : null }); },
+  newChamp: () => { S.champ = newChampData(); save(); showChamp(); },
   resume: () => resume(),
   restart: () => { const o = G.opts; startGame(o); },
   quit: () => { quitToMenu(); },
@@ -25,7 +25,7 @@ const ACTIONS = {
   qgo: () => { startGame(G.qnext); },
   qagain: () => { startGame(Object.assign({}, G.opts)); },
   qend: () => { resume(); showQualiResults(); },
-  next: () => { if (S.champ && S.champ.round < TRACKS.length) ACTIONS.startChamp(); else showChamp(); },
+  next: () => { if (S.champ && S.champ.round < champCal().length) ACTIONS.startChamp(); else showChamp(); },
   standings: () => showChamp(),
   lan: () => showNet(),
   netBack: () => { netClose(); NET.view = false; NET.probe = null; NET.mode = null; NET.err = ''; showTitle(); },
@@ -37,7 +37,7 @@ function showTitle() {
   if (!G || !G.demo) startDemo();
   const won = Object.values(S.medals).filter(m => m === 3).length;
   screen('<div class="logo"><h1>Super<br><span>F1</span></h1><div class="kerb">' + '<i></i>'.repeat(12) + '</div><p>' + loc('ui.title.blurb') + '</p></div>' +
-    '<div class="tmenu"><button class="btn go" data-a="champ">' + loc('ui.title.champ') + '<small>' + (S.champ ? loc('ui.title.champRound', { n: Math.min(TRACKS.length, S.champ.round + 1), tot: TRACKS.length }) : loc('ui.title.champNew', { n: TEAMS.length })) + '</small></button>' +
+    '<div class="tmenu"><button class="btn go" data-a="champ">' + loc('ui.title.champ') + '<small>' + (S.champ ? loc('ui.title.champRound', { n: Math.min(champCal().length, S.champ.round + 1), tot: champCal().length }) : loc('ui.title.champNew', { n: TEAMS.length })) + '</small></button>' +
     '<div class="row"><button class="btn" data-a="race">' + loc('ui.title.race') + '</button><button class="btn" data-a="tt">' + loc('ui.title.tt') + '</button></div>' +
     '<div class="row"><button class="btn" data-a="lan">' + loc('ui.title.lan') + '</button><button class="btn" data-a="team">' + loc('ui.title.team') + '</button></div>' +
     '<div class="row"><button class="btn" data-a="set">' + loc('ui.title.set') + '</button>' + (canInstall() ? '<button class="btn" data-a="install">' + loc('ui.title.install') + '</button>' : '') + '</div>' +
@@ -49,9 +49,11 @@ function startDemo() {
   const id = TRACKS[Math.floor(Math.random() * TRACKS.length)].id;
   try { makeRace({ track: id, mode: 'race', demo: true, laps: 99 }); G.opts = null; } catch (e) { console.error(e); }
 }
+// the country of a circuit: its flag and its name
+function countryTag(t) { return t.country ? '<span class="ctry">' + flagImg(t.country, 18, 12) + loc('country.' + t.country) + '</span>' : ''; }
 function trackCard(t, sel) {
   const id = t.id, b = S.best[id], m = S.medals[id] || 0;
-  return '<button class="panel trk' + (sel ? ' sel' : '') + '" data-a="pick" data-v="' + id + '"><canvas width="220" height="168" data-trk="' + id + '"></canvas><div class="mid"><b>' + t.name + '</b><span>' + t.blurb + '</span><span>' + dec(geometry(id).len * MPX / 1000, 2) + ' km · ' + t.place + '</span><div class="best"><i class="medal m' + m + '"></i>' + fmtTime(b) + '</div></div></button>';
+  return '<button class="panel trk' + (sel ? ' sel' : '') + '" data-a="pick" data-v="' + id + '"><canvas width="220" height="168" data-trk="' + id + '"></canvas><div class="mid">' + countryTag(t) + '<b>' + t.name + '</b><span>' + t.blurb + '</span><span>' + dec(geometry(id).len * MPX / 1000, 2) + ' km · ' + t.place + '</span><div class="best"><i class="medal m' + m + '"></i>' + fmtTime(b) + '</div></div></button>';
 }
 function paintCards(root) { root.querySelectorAll('canvas[data-trk]').forEach(c => { const x = c.getContext('2d'); x.clearRect(0, 0, c.width, c.height); drawOutline(x, geometry(c.dataset.trk), [c.width, c.height], 14, 5, '#e6e6e0'); }); }
 function showTracks() {
@@ -122,6 +124,7 @@ function showSettings() {
       row(loc('ui.set.sim'), loc('ui.set.simD', { n: SIM_LAPS }), 'sim', OO) +
       row(loc('ui.set.dmg'), loc('ui.set.dmgD'), 'dmg', OO) +
       row(loc('ui.set.quali'), loc('ui.set.qualiD', { n: QUALI_LAPS }), 'quali', OO) +
+      row(loc('ui.set.champ'), loc('ui.set.champD'), 'champLen', [loc('ui.set.champShort'), loc('ui.set.champFull')]) +
       row(loc('ui.set.wx'), loc('ui.set.wxD'), 'wx', WX) +
       row(loc('ui.set.steer'), (STEER[S.steer] || STEER[0]).d, 'steer', STEER.map(x => x.n), true) +
       '<p class="note">' + loc('ui.set.steerNote') + '</p>',
@@ -152,19 +155,19 @@ function champTable() {
 }
 function showChamp() {
   showHUD(false); if (!G || !G.demo) startDemo();
-  if (!S.champ) { S.champ = { round: 0, pts: TEAMS.map(() => 0), res: [] }; save(); }
-  const C = S.champ, done = C.round >= TRACKS.length;
+  if (!S.champ) { S.champ = newChampData(); save(); }
+  const C = S.champ, CAL = champCal(), done = C.round >= CAL.length;
   if (done && !C.party && C.pts.indexOf(Math.max(...C.pts)) === S.team) { C.party = 1; save(); setTimeout(() => celebrate(1, loc('ui.ch.champion'), loc('ui.ch.worldTitle', { team: TEAMS[S.team].name }), 6), 200); }
-  const cal = TRACKS.map((t, k) => { const r = C.res[k]; return '<div class="panel trk' + (k === C.round ? ' sel' : '') + '" style="cursor:default"><canvas width="220" height="168" data-trk="' + t.id + '"></canvas><div class="mid"><span class="pix" style="color:var(--hot)">GP ' + (k + 1) + '</span><b>' + t.name + '</b><span>' + (r ? loc(POINTS[r - 1] === 1 ? 'ui.ch.result1' : 'ui.ch.result', { pos: r, n: POINTS[r - 1] }) : (k === C.round ? loc('ui.ch.next', { n: S.sim ? SIM_LAPS : S.laps }) : loc('ui.ch.later'))) + '</span></div></div>'; }).join('');
+  const cal = CAL.map((t, k) => { const r = C.res[k]; return '<div class="panel trk' + (k === C.round ? ' sel' : '') + '" style="cursor:default"><canvas width="220" height="168" data-trk="' + t.id + '"></canvas><div class="mid"><span class="pix" style="color:var(--hot)">GP ' + (k + 1) + '</span>' + countryTag(t) + '<b>' + t.name + '</b><span>' + (r ? loc(POINTS[r - 1] === 1 ? 'ui.ch.result1' : 'ui.ch.result', { pos: r, n: POINTS[r - 1] }) : (k === C.round ? loc('ui.ch.next', { n: S.sim ? SIM_LAPS : S.laps }) : loc('ui.ch.later'))) + '</span></div></div>'; }).join('');
   let head = '';
   if (done) { const pts = C.pts, best = pts.indexOf(Math.max(...pts)); head = '<div class="plate rtime"><div class="pix">' + loc('ui.ch.over') + '</div><div class="big">' + (best === S.team ? loc('ui.ch.champion') : 'P' + (TEAMS.map((t, i) => i).sort((a, b) => pts[b] - pts[a]).indexOf(S.team) + 1)) + '</div><div class="sub">' + (best === S.team ? loc('ui.ch.titleFor', { team: TEAMS[S.team].name }) : loc('ui.ch.titleTo', { drv: TEAMS[best].drv })) + '</div></div>'; }
   const acts = done ? '<div class="acts"><button class="btn go" data-a="newChamp">' + loc('ui.ch.new') + '</button><button class="btn" data-a="title">' + loc('ui.menu') + '</button></div>' :
-    '<div class="acts"><button class="btn go" data-a="startChamp">' + (C.round ? 'GP ' + (C.round + 1) + ': ' + TRACKS[C.round].name.split(' ').pop() : loc('ui.ch.start')) + '</button>' + (C.round ? '<button class="btn" data-a="newChamp">' + loc('ui.restart') + '</button>' : '') + '</div>';
+    '<div class="acts"><button class="btn go" data-a="startChamp">' + (C.round ? 'GP ' + (C.round + 1) + ': ' + CAL[C.round].name : loc('ui.ch.start')) + '</button>' + (C.round ? '<button class="btn" data-a="newChamp">' + loc('ui.restart') + '</button>' : '') + '</div>';
   const s = screen(bar(loc('ui.title.champ')) + '<div class="scroll"><div class="wrap">' + head + '<div class="res"><div style="display:flex;flex-direction:column;gap:10px">' + cal + '</div><div class="panel side"><h3>' + loc('ui.ch.standings', { lvl: DIFF[S.diff].n }) + '</h3>' + champTable() + '<p class="note">' + loc('ui.ch.pointsNote') + ' ' + (S.quali ? loc('ui.ch.noteQuali') : loc('ui.ch.noteRev')) + '</p></div></div>' + acts + '</div></div>');
   paintCards(s);
 }
 function loading(t, then, o) {
-  const L = $('loading'); L.hidden = false; $('l-ss').textContent = t.place + (o && o.stage === 'quali' ? ' · ' + loc('ui.quali') : '') + (o && o.wx ? ' · ' + wetLabel(o.wx) : ''); $('l-name').textContent = t.name; $('l-blurb').textContent = t.blurb;
+  const L = $('loading'); L.hidden = false; $('l-ss').innerHTML = (t.country ? flagImg(t.country, 24, 16) + ' ' + loc('country.' + t.country) + ' · ' : '') + t.place + (o && o.stage === 'quali' ? ' · ' + loc('ui.quali') : '') + (o && o.wx ? ' · ' + wetLabel(o.wx) : ''); $('l-name').textContent = t.name; $('l-blurb').textContent = t.blurb;
   setTimeout(() => { try { then(); } catch (e) { console.error(e); } L.hidden = true; }, 40);
 }
 function startGame(opts) {
@@ -206,9 +209,9 @@ function showResults() {
   let extra = '', acts;
   if (g.mode === 'champ') {
     const C = S.champ;
-    if (C && C.res.length === C.round) { st.forEach((c, k) => { const ti = TEAMS.indexOf(c.team); C.pts[ti] = (C.pts[ti] || 0) + (POINTS[k] || 0); }); C.res.push(pos); C.round++; if (pos === 1) S.wins++; if (C.round >= TRACKS.length) { const best = C.pts.indexOf(Math.max(...C.pts)); if (best === S.team) S.titles++; } save(); }
+    if (C && C.res.length === C.round) { st.forEach((c, k) => { const ti = TEAMS.indexOf(c.team); C.pts[ti] = (C.pts[ti] || 0) + (POINTS[k] || 0); }); C.res.push(pos); C.round++; if (pos === 1) S.wins++; if (C.round >= champCal().length) { const best = C.pts.indexOf(Math.max(...C.pts)); if (best === S.team) S.titles++; } save(); }
     extra = '<div class="panel side"><h3>' + loc('ui.r.after', { n: C.round }) + '</h3>' + champTable() + '</div>';
-    acts = C.round < TRACKS.length ? '<button class="btn go" data-a="next">GP ' + (C.round + 1) + '</button><button class="btn" data-a="standings">' + loc('ui.r.cal') + '</button><button class="btn" data-a="title">' + loc('ui.menu') + '</button>' : '<button class="btn go" data-a="standings">' + loc('ui.r.final') + '</button><button class="btn" data-a="title">' + loc('ui.menu') + '</button>';
+    acts = C.round < champCal().length ? '<button class="btn go" data-a="next">GP ' + (C.round + 1) + '</button><button class="btn" data-a="standings">' + loc('ui.r.cal') + '</button><button class="btn" data-a="title">' + loc('ui.menu') + '</button>' : '<button class="btn go" data-a="standings">' + loc('ui.r.final') + '</button><button class="btn" data-a="title">' + loc('ui.menu') + '</button>';
   } else if (g.net) { acts = '<button class="btn go" data-a="netLobby">' + loc('ui.r.lobby') + '</button><button class="btn" data-a="netBack">' + loc('ui.quit') + '</button>'; }
   else { if (pos === 1 && !p.out) { S.wins++; save(); } acts = '<button class="btn go" data-a="again">' + loc('ui.r.again') + '</button><button class="btn" data-a="title">' + loc('ui.menu') + '</button>'; }
   const chip = p.out ? '<span class="chip">' + loc('ui.r.out') + '</span>' : pos === 1 ? '<span class="chip gold">' + loc('ui.r.win') + '</span>' : pos <= 3 ? '<span class="chip ' + (pos === 2 ? 'silver' : 'bronze') + '">' + loc('ui.r.podium') + '</span>' : '';

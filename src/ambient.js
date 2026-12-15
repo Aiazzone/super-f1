@@ -7,7 +7,7 @@
 //    ahead of the car, climbs and comes down, leaning in the turns, then leaves by the top or the
 //    bottom of the screen and comes back later;
 //  - seagulls instead of small birds at the seaside circuit, butterflies over the grass of the park;
-//  - an advertising blimp that crosses the sky slowly, with its big shadow on the ground;
+//  - a big advertising blimp drifting slowly along one side of the view, with its shadow on the ground;
 //  - aerobatic jets with coloured smoke trails over the grid at the start and when you finish;
 //  - confetti and coloured smoke from the grandstands when the leader goes by;
 //  - flags waving in the wind on the grandstand roofs;
@@ -27,7 +27,7 @@ const BIRD_DRIFT = .72;
 function ambSpawnFlock(g, cam, R) {
   const f = g.focus || g.cars[0], fwd = f ? f.ang : 0, a = Math.random() < .7 ? fwd + (Math.random() - .5) * 1.6 : Math.random() * TAU;
   const x0 = cam.x + Math.cos(a) * R * .9, y0 = cam.y + Math.sin(a) * R * .9;
-  const dir = a + Math.PI + (Math.random() - .5) * 1.4, gull = g.tr.def.id === 'riva', sp = (gull ? 26 : 34) + Math.random() * 20, h = 50 + Math.random() * 40;
+  const dir = a + Math.PI + (Math.random() - .5) * 1.4, gull = !!g.tr.def.sea, sp = (gull ? 26 : 34) + Math.random() * 20, h = 50 + Math.random() * 40;
   const vx = Math.cos(dir) * sp, vy = Math.sin(dir) * sp, flock = Math.random() < .55;
   const n = gull ? 2 + Math.floor(Math.random() * 3) : flock ? 5 + Math.floor(Math.random() * 8) : 2 + Math.floor(Math.random() * 2);
   const vshape = !gull && flock && Math.random() < .6, bx = -Math.cos(dir), by = -Math.sin(dir), px = -by, py = bx;
@@ -162,40 +162,44 @@ function ambDrawHeli(ctx, g) {
   ctx.restore();
 }
 
-// ---- advertising blimp: world coordinates, 150 px up ----
+// ---- advertising blimp: screen coordinates, it drifts slowly along one side of the view ----
+// Big and high up: it moves up or down the screen along the right edge (the left one when the
+// helicopter is away), well away from the racing line, with its shadow far below on the ground.
 function ambStepBlimp(dt, g, cam, R) {
   if (!AMB.blimp) {
     AMB.blimpT -= dt; if (AMB.blimpT > 0) return;
-    const a = Math.random() * TAU, dir = a + Math.PI + (Math.random() - .5) * .8, br = BRANDS[8 + Math.floor(Math.random() * (BRANDS.length - 8))];
-    AMB.blimp = { x: cam.x + Math.cos(a) * (R + 90), y: cam.y + Math.sin(a) * (R + 90), vx: Math.cos(dir) * 17, vy: Math.sin(dir) * 17, h: 150, img: billImage(br, 30, 7, 1), fin: br[1] };
+    const br = BRANDS[8 + Math.floor(Math.random() * (BRANDS.length - 8))], down = Math.random() < .5, narrow = VW < 320;
+    const left = !AMB.heli && Math.random() < .35, sc = narrow ? 1.5 : 2.2;
+    AMB.blimp = { x: VW * (left ? (narrow ? .17 : .11) : (narrow ? .83 : .89)), y: down ? -40 * sc : VH + 40 * sc, vy: (down ? 1 : -1) * (narrow ? 9 : 11),
+      sc, ph: Math.random() * TAU, img: billImage(br, 30, 7, 1), fin: br[1] };
   }
-  const B = AMB.blimp; B.x += B.vx * dt; B.y += B.vy * dt;
-  if (Math.hypot(B.x - cam.x, B.y - cam.y) > R + 260) { AMB.blimp = null; AMB.blimpT = 60 + Math.random() * 50; }
+  const B = AMB.blimp; B.y += B.vy * dt; B.ph += dt * .4;
+  if (B.y < -50 * B.sc || B.y > VH + 50 * B.sc) { AMB.blimp = null; AMB.blimpT = 45 + Math.random() * 45; }
 }
 function ambDrawBlimp(ctx, g, proj) {
   const B = AMB.blimp; if (!B) return;
-  const p = proj(B.x, B.y), q = proj(B.x + B.vx, B.y + B.vy), a = Math.atan2(q[1] - p[1], q[0] - p[0]), night = g.tr.theme.night;
-  if (!night) { ctx.save(); ctx.translate(p[0] + B.h * SH_DX, p[1] + B.h * SH_DY); ctx.rotate(a); ctx.scale(1.5, 1.5); ctx.globalAlpha = .13; ctx.fillStyle = '#000'; ctx.beginPath(); ctx.ellipse(0, 0, 25, 8, 0, 0, TAU); ctx.fill(); ctx.fillRect(-29, -9, 6, 18); ctx.restore(); }
-  const x = Math.round(p[0]), y = Math.round(p[1] - B.h);
-  if (x < -60 || x > VW + 60 || y < -40 || y > VH + 40) return;
-  ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.scale(1.5, 1.5);
+  const night = g.tr.theme.night, x = Math.round(B.x + Math.sin(B.ph) * 6), y = Math.round(B.y), a = (B.vy > 0 ? Math.PI / 2 : -Math.PI / 2) + Math.sin(B.ph * 1.3) * .06;
+  if (!night) { ctx.save(); ctx.translate(x + 26 * B.sc, y + 40 * B.sc); ctx.rotate(a); ctx.scale(B.sc, B.sc); ctx.globalAlpha = .12; ctx.fillStyle = '#000'; ctx.beginPath(); ctx.ellipse(0, 0, 25, 8, 0, 0, TAU); ctx.fill(); ctx.fillRect(-29, -9, 6, 18); ctx.restore(); }
+  ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.scale(B.sc, B.sc);
   ctx.fillStyle = css(B.fin); ctx.fillRect(-29, -10, 7, 3); ctx.fillRect(-29, 7, 7, 3); ctx.fillRect(-30, -2, 8, 4);   // tail fins
-  ctx.fillStyle = '#c9ccd4'; ctx.beginPath(); ctx.ellipse(0, 0, 25, 8, 0, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#b9bcc6'; ctx.beginPath(); ctx.ellipse(0, 0, 25, 8, 0, 0, TAU); ctx.fill();
   ctx.fillStyle = '#eef0f4'; ctx.beginPath(); ctx.ellipse(1, -2, 22, 5, 0, 0, TAU); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.6)'; ctx.fillRect(-12, -5, 22, 1);                 // shine
   ctx.drawImage(B.img, -15, -3);
-  ctx.fillStyle = '#4a4d56'; ctx.fillRect(-3, 7, 7, 2);   // gondola
+  ctx.fillStyle = '#4a4d56'; ctx.fillRect(-3, 7, 7, 2); ctx.fillStyle = '#9ec4e8'; ctx.fillRect(2, 7, 2, 1);   // gondola and window
   if (night) { ctx.fillStyle = (AMB.t % 1) < .2 ? '#ff4040' : '#552020'; ctx.fillRect(24, 0, 1, 1); }
   ctx.restore();
 }
 
-// ---- aerobatic jets: a V of five with coloured smoke trails left in the sky ----
-const JET_COL = ['#2fa84f', '#f5f1e6', '#e8202a', '#f5f1e6', '#2fa84f'];
+// ---- aerobatic jets: a V of five with smoke in the colours of the country's flag ----
+const JET_COL = ['#2fa84f', '#f5f1e6', '#e8202a'];
 function ambJets(g, cam, R) {
   const a = (g.focus || g.cars[0]).ang + Math.PI / 2 * (Math.random() < .5 ? 1 : -1) + (Math.random() - .5) * .6;
   const dx = Math.cos(a), dy = Math.sin(a), px = -dy, py = dx, x0 = cam.x - dx * (R + 60), y0 = cam.y - dy * (R + 60);
+  const fc = FLAG_SMOKE[g.tr.def.country] || JET_COL, cols = [fc[0], fc[0], fc[1], fc[2], fc[2]];   // left to right like the flag
   for (let k = 0; k < 5; k++) {
     const r = Math.abs(k - 2), side = k < 2 ? -1 : 1;
-    AMB.jets.push({ x: x0 - dx * r * 16 + px * side * r * 14, y: y0 - dy * r * 16 + py * side * r * 14, vx: dx * 240, vy: dy * 240, h: 120, col: JET_COL[k], trail: [], tt: 0 });
+    AMB.jets.push({ x: x0 - dx * r * 16 + px * side * r * 14, y: y0 - dy * r * 16 + py * side * r * 14, vx: dx * 240, vy: dy * 240, h: 120, col: cols[k], trail: [], tt: 0 });
   }
 }
 function ambStepJets(dt, g, cam, R) {
@@ -211,6 +215,18 @@ function ambStepJets(dt, g, cam, R) {
   }
   AMB.jets = AMB.jets.filter(j => !j.gone || j.trail.length);
 }
+// a jet seen from above, nose to +x, about 22 x 16 px: swept wings, tail planes, canopy, a stripe
+function jetShape(ctx, body, light, stripe) {
+  const P = (pts, col) => { ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(pts[0], pts[1]); for (let k = 2; k < pts.length; k += 2) ctx.lineTo(pts[k], pts[k + 1]); ctx.closePath(); ctx.fill(); };
+  P([2, -1.5, -4, -8, -7, -8, -4, -1.5, -4, 1.5, -7, 8, -4, 8, 2, 1.5], body);          // wings
+  P([-7, -1, -11, -5, -12.5, -5, -11, -1, -11, 1, -12.5, 5, -11, 5, -7, 1], body);      // tail planes
+  P([11, 0, 7, -2, -12, -1.6, -12, 1.6, 7, 2], light);                                 // fuselage
+  P([-2, -6.8, -5.5, -7.2, -6.2, -7.2, -3, -2.2], stripe); P([-2, 6.8, -5.5, 7.2, -6.2, 7.2, -3, 2.2], stripe);   // wing tips
+  ctx.fillStyle = stripe; ctx.fillRect(-10, -.6, 14, 1.2);                               // stripe along the body
+  ctx.fillStyle = '#3a5a78'; ctx.beginPath(); ctx.ellipse(5, 0, 2.6, 1.1, 0, 0, TAU); ctx.fill();   // canopy
+  ctx.fillStyle = '#9ec4e8'; ctx.fillRect(4.5, -.5, 1.5, .6);
+  ctx.fillStyle = '#ffb347'; ctx.fillRect(-13.5, -.8, 1.5, 1.6);                          // engine glow
+}
 function ambDrawJets(ctx) {
   for (const j of AMB.jets) {   // smoke: puffs that grow and fade
     ctx.fillStyle = j.col;
@@ -220,9 +236,9 @@ function ambDrawJets(ctx) {
   for (const j of AMB.jets) {
     if (j.gone) continue;
     const p = AMB.proj(j.x, j.y), q = AMB.proj(j.x + j.vx, j.y + j.vy), a = Math.atan2(q[1] - p[1], q[0] - p[0]);
+    ctx.save(); ctx.translate(Math.round(p[0] + 30), Math.round(p[1] - j.h + 46)); ctx.rotate(a); ctx.globalAlpha = .14; jetShape(ctx, '#000', '#000', '#000'); ctx.restore();   // shadow
     ctx.save(); ctx.translate(Math.round(p[0]), Math.round(p[1] - j.h)); ctx.rotate(a);
-    ctx.scale(1.4, 1.4); ctx.fillStyle = '#2456c9'; ctx.fillRect(-5, -1, 10, 2); ctx.fillRect(-1, -5, 3, 10); ctx.fillRect(-5, -3, 2, 6);   // body, wings, tail
-    ctx.fillStyle = '#f5f1e6'; ctx.fillRect(2, -1, 3, 2);
+    jetShape(ctx, '#1f4fb8', '#f5f1e6', j.col);
     ctx.restore();
   }
 }
@@ -254,6 +270,18 @@ function ambStepStands(dt, g) {
   }
   AMB.smoke = AMB.smoke.concat(puffs).filter(q => q.t < q.life || q.em > 0);
 }
+// small flag pictures (9 x 6 px) for the roofs: the country's flag, now and then a team's colours
+const _ambFlags = {};
+function ambFlag(g, n) {
+  const cc = g.tr.def.country, team = n % 4 === 3 || !cc, key = team ? 't' + (n % TEAMS.length) : cc;
+  if (!_ambFlags[key]) {
+    const c = makeCanvas(9, 6), x = c.getContext('2d');
+    if (team) { const t = TEAMS[n % TEAMS.length]; x.fillStyle = css(t.a === 0x1b1b20 ? 0xf5f1e6 : t.a); x.fillRect(0, 0, 9, 3); x.fillStyle = css(t.b); x.fillRect(0, 3, 9, 3); }
+    else drawFlag(x, cc, 0, 0, 9, 6);
+    _ambFlags[key] = c;
+  }
+  return _ambFlags[key];
+}
 function ambDrawStands(ctx, g, proj) {
   for (const q of AMB.smoke) { const p = proj(q.x, q.y), r = 3 + q.t * 4; ctx.globalAlpha = Math.max(0, .35 * (1 - q.t / q.life)); ctx.fillStyle = q.col; ctx.beginPath(); ctx.arc(Math.round(p[0]), Math.round(p[1] - q.z), r, 0, TAU); ctx.fill(); }
   ctx.globalAlpha = 1;
@@ -266,16 +294,16 @@ function ambDrawStands(ctx, g, proj) {
     for (let k = 0; k < n; k++) {
       const pt = standPt(s, (k + .5) / n * L - L / 2, D / 2 - 2), p = proj(pt[0], pt[1]), x = Math.round(p[0]), y = Math.round(p[1] - top);
       if (x < -10 || x > VW + 10 || y < -20 || y > VH + 10) continue;
-      const t = TEAMS[Math.abs(seed + k * 3) % TEAMS.length], c1 = css(t.a === 0x1b1b20 ? 0xf5f1e6 : t.a), c2 = css(t.b);
       ctx.fillStyle = '#d8d8de'; ctx.fillRect(x, y - 9, 1, 9);
-      for (let j = 0; j < 7; j++) { const yy = y - 9 + Math.round(Math.sin(AMB.t * 7 + j * .9 + k) * (j / 7) * 1.5); ctx.fillStyle = c1; ctx.fillRect(x + dir * (j + 1), yy, 1, 2); ctx.fillStyle = c2; ctx.fillRect(x + dir * (j + 1), yy + 2, 1, 2); }
+      const fl = ambFlag(g, Math.abs(seed + k * 3));   // mostly the country's flag, a few in team colours
+      for (let j = 0; j < 9; j++) { const yy = y - 9 + Math.round(Math.sin(AMB.t * 7 + j * .9 + k) * (j / 9) * 1.5); ctx.drawImage(fl, j, 0, 1, 6, x + dir * (j + 1), yy, 1, 6); }
     }
   }
 }
 
 // ---- butterflies over the grass of the park circuit ----
 function ambStepFlies(dt, g, cam, f) {
-  if (g.tr.def.id !== 'valle' || g.tr.theme.night || (g.wet || 0) > .3) { AMB.flies.length = 0; return; }
+  if (g.tr.def.theme !== 'valle' || g.tr.theme.night || (g.wet || 0) > .3) { AMB.flies.length = 0; return; }
   const tr = g.tr, N = tr.n;
   while (AMB.flies.length < 14) {
     const i = ((f.idx || 0) + Math.floor((Math.random() - .3) * 90) + N) % N, side = Math.random() < .5 ? 1 : -1, d = wallAt(tr, i, side) + 8 + Math.random() * 90;
@@ -295,7 +323,7 @@ function ambDrawFlies(ctx, proj) {
 // ---- grass, leaves, sand and stones thrown up by a car off the track (called by the race step) ----
 function ambKick(c, g, sp) {
   if (!S.extra || AMB.deb.length > 220 || Math.random() > .6) return;
-  const id = g.tr.def.id, wet = (g.wet || 0) > .4;
+  const id = g.tr.def.theme, wet = (g.wet || 0) > .4;
   let kind = null;
   if (c.surf === 3) kind = 'stone'; else if (id === 'valle') kind = 'leaf'; else if (id === 'dune') kind = 'sand';
   if (!kind) return;

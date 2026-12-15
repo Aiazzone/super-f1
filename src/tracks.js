@@ -11,21 +11,50 @@ const THEMES = {
 // circuits (12-15 m on permanent tracks, 10-12 m on street tracks). Corner radii are the
 // real ones compressed a little so the arcade physics still gives braking points.
 const TRACKS = [
-  { id: 'valle', name: 'Autodromo del Parco', theme: 'valle', tw: 88, h0: -90, ss: 1.5,
-    path: ['A', [80, 50], 70, [-80, 50], 520, [85, 430], 'A', [-55, 52], 50, [55, 52], 600, [70, 115], 300, [55, 100], 2100, [-35, 130], 60, [70, 135], 60, [-35, 150], 900, [40, 105], [110, 170]] },
-  { id: 'riva', name: 'Circuito di Monte Riva', theme: 'riva', tw: 70, h0: 0, ss: 1.35,
-    path: ['A', [15, 400], [80, 55], 300, [-20, 500], 150, [-70, 120], [85, 80], 150, [95, 55], 130, [-180, 46], 70, [90, 55], 100, [90, 55], 260, [50, 380], 'A', [-50, 45], 30, [50, 45], 300, [-50, 110], 220, [-35, 90], 40, [35, 90], 160, [40, 55], 30, [-40, 55], 200, [120, 48], 90, [55, 55]] },
-  { id: 'dune', name: 'Dune Bay International', theme: 'dune', tw: 90, h0: 180, ss: 1.6,
-    path: ['A', [110, 50], [-25, 150], 100, [35, 160], 'A', [90, 70], 320, [-40, 180], [60, 160], [-30, 200], 80, [120, 50], 160, [-40, 150], 60, [-110, 55], 550, [-80, 200], [60, 260], 320, [95, 70], 700, [90, 65], 60, [25, 200]] },
-  { id: 'neon', name: 'Neon Bay Night Race', theme: 'neon', tw: 76, h0: 0, ss: 1.5,
-    path: ['A', [-90, 60], 70, [90, 65], 70, [-90, 60], 'A', [20, 300], 200, [-20, 300], 300, [-90, 60], 600, [90, 60], 220, [-90, 60], 450, [-45, 90], 200, [45, 200], 250, [-180, 70], 220, [45, 150], 600, [45, 70], 700, [-90, 55], 120, [90, 55], 120, [-90, 55], 250] },
+  // The season, in the order of the 2026 calendar. Every circuit follows the real centre line
+  // (pts, see circuits.js); a hand-drawn layout (path, see turtle) is still possible.
+  { id: 'mel', name: 'Albert Park', theme: 'valle', tw: 82, country: 'au', pts: 'mel' },
+  { id: 'sha', name: 'Shanghai', theme: 'valle', tw: 88, country: 'cn', pts: 'sha' },
+  { id: 'suz', name: 'Suzuka', theme: 'valle', tw: 84, country: 'jp', pts: 'suz' },
+  { id: 'dune', name: 'Sakhir', theme: 'dune', country: 'bh', tw: 90, pts: 'dune' },
+  { id: 'jed', name: 'Jeddah Corniche', theme: 'neon', tw: 76, country: 'sa', pts: 'jed', sea: 1 },
+  { id: 'mia', name: 'Miami Gardens', theme: 'riva', tw: 80, country: 'us', pts: 'mia', sea: 1 },
+  { id: 'mtl', name: 'Île Notre-Dame', theme: 'valle', tw: 80, country: 'ca', pts: 'mtl' },
+  { id: 'riva', name: 'Monte Carlo', theme: 'riva', country: 'mc', sea: 1, tw: 70, pts: 'riva' },
+  { id: 'bcn', name: 'Montmeló', theme: 'valle', tw: 88, country: 'es', pts: 'bcn' },
+  { id: 'rbr', name: 'Spielberg', theme: 'valle', tw: 88, country: 'at', pts: 'rbr' },
+  { id: 'sil', name: 'Silverstone', theme: 'valle', tw: 88, country: 'gb', pts: 'sil' },
+  { id: 'spa', name: 'Spa-Francorchamps', theme: 'valle', tw: 86, country: 'be', pts: 'spa' },
+  { id: 'hun', name: 'Mogyoród', theme: 'valle', tw: 84, country: 'hu', pts: 'hun' },
+  { id: 'zan', name: 'Zandvoort', theme: 'valle', tw: 80, country: 'nl', pts: 'zan', sea: 1 },
+  { id: 'valle', name: 'Monza', theme: 'valle', country: 'it', tw: 88, pts: 'valle' },
+  { id: 'mad', name: 'Madrid', theme: 'riva', tw: 80, country: 'es', pts: 'mad' },
+  { id: 'bak', name: 'Baku City', theme: 'riva', tw: 72, country: 'az', pts: 'bak', sea: 1 },
+  { id: 'neon', name: 'Marina Bay', theme: 'neon', country: 'sg', sea: 1, tw: 76, pts: 'neon' },
+  { id: 'cota', name: 'Austin', theme: 'valle', tw: 88, country: 'us', pts: 'cota' },
+  { id: 'mex', name: 'Ciudad de México', theme: 'valle', tw: 86, country: 'mx', pts: 'mex' },
+  { id: 'int', name: 'Interlagos', theme: 'valle', tw: 84, country: 'br', pts: 'int' },
+  { id: 'lvs', name: 'Las Vegas Strip', theme: 'neon', tw: 80, country: 'us', pts: 'lvs' },
+  { id: 'qat', name: 'Lusail', theme: 'neon', tw: 88, country: 'qa', pts: 'qat' },
+  { id: 'yas', name: 'Yas Island', theme: 'dune', tw: 86, country: 'ae', pts: 'yas', sea: 1 },
 ];
+// championships: the full 2026 calendar, or the four original circuits
+const CALENDAR = TRACKS.map(t => t.id), CHAMP_SHORT = ['valle', 'riva', 'dune', 'neon'];
+function champCal() { const ids = (S.champ && S.champ.cal) || CHAMP_SHORT; return ids.map(id => TRACKS.find(t => t.id === id)).filter(Boolean); }
+function newChampData() { return { round: 0, pts: TEAMS.map(() => 0), res: [], cal: (S.champLen ? CALENDAR : CHAMP_SHORT).slice() }; }
 // place and blurb are resolved at read time from the language files
 for (const t of TRACKS) for (const p of ['place', 'blurb']) Object.defineProperty(t, p, { get() { return loc('tracks.' + this.id + '.' + p); }, enumerable: true });
 
 // A circuit is described like a driver would: straights (px) and corners [degrees, radius px]
 // (positive = right). Exactly two straights are 'A': their lengths are solved so the lap closes.
 function turtle(T) {
+  if (T.pts) {   // a real circuit: the centre line is given, from the start/finish line
+    const f = CIRCUIT_PTS[T.pts]; let dense = []; for (let k = 0; k < f.length; k += 2) dense.push([f[k], f[k + 1]]);
+    // the points are stored as whole pixels: smoothing takes away the rounding jitter, which would
+    // otherwise make straights look slightly bent (and, among other things, leave no room for the pits)
+    for (let pass = 0; pass < 4; pass++) { const n = dense.length; dense = dense.map((p, k) => { const a = dense[(k + n - 1) % n], b = dense[(k + 1) % n]; return [(a[0] + 2 * p[0] + b[0]) / 4, (a[1] + 2 * p[1] + b[1]) / 4]; }); }
+    return { dense, sx: dense[0][0], sy: dense[0][1] };
+  }
   const P = T.path, h0 = (T.h0 || 0) * Math.PI / 180, ss = T.ss || 1, rmin = (T.tw || 84) / 2 + 22;
   const run = (autoL) => {
     let x = 0, y = 0, h = h0, ai = 0; const pts = [], autoH = [];
@@ -268,7 +297,14 @@ function paintTrack(tr) {
     }
     for (const d of t.decals || []) {
       g.save(); g.translate(d.x, d.y); g.rotate(d.ang); g.globalAlpha = th.night ? .7 : .88;
-      const w = Math.round(d.w), sc = brandW(d.br, 2) <= w - 4 ? 2 : 1;
+      const w = Math.round(d.w);
+      if (d.flag) { drawFlag(g, d.flag, -w / 2, -d.h / 2, w, d.h); g.restore(); continue; }
+      if (d.name) {   // the country's name in white pixel letters with a dark edge
+        const txt = loc('country.' + d.name).toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''), sc = txt.length * 8 - 2 <= w ? 2 : 1, tw = txt.length * 4 * sc - sc;
+        const draw = (dx, dy, col) => { g.fillStyle = col; let x = -tw / 2 + dx; for (const ch of txt) { const gl = FONT3[ch] || FONT3[' ']; for (let r = 0; r < 5; r++) for (let q = 0; q < 3; q++) if (gl[r * 3 + q] === '1') g.fillRect(Math.round(x + q * sc), Math.round(-2.5 * sc + dy + r * sc), sc, sc); x += 4 * sc; } };
+        draw(1, 1, 'rgba(0,0,0,.55)'); draw(0, 0, '#f5f1e6'); g.restore(); continue;
+      }
+      const sc = brandW(d.br, 2) <= w - 4 ? 2 : 1;
       g.drawImage(billImage(d.br, w, d.h, sc), -w / 2, -d.h / 2); g.restore();
     }
     t.decals = null; t.ponds = null;
@@ -431,6 +467,24 @@ function placeProps(tr) {
     if (!ok) continue;
     const w = Math.min(70, run - 16), off = half + 10 + w / 2, br = BRANDS[Math.floor(rnd() * BRANDS.length)];
     for (let r = -1; r <= 1; r++) { const j = (i + r * 3 + N) % N; decals.push({ x: tr.x[j] + tr.nx[j] * side * off, y: tr.y[j] + tr.ny[j] * side * off, ang: tr.a[j] + Math.PI / 2, w, h: 18, br }); }
+  }
+  // ---- the country: its flag and its name painted on the run-off, in three places of the lap ----
+  if (tr.def.country) {
+    const cands = [];
+    for (let i = 43; i < N - 20; i += 26) for (const side of [1, -1]) {
+      const run = wallAt(tr, i, side) - half; if (run < 46) continue;
+      let ok = true; for (let j = -8; j <= 8 && ok; j++) if (Math.abs(tr.ks[(i + j) % N]) > .0025) ok = false;
+      if (ok) cands.push({ i, side, run });
+    }
+    for (let part = 0; part < 3; part++) {   // one in each third of the lap
+      const c = cands.find(c => c.i >= part * N / 3 && c.i < (part + 1) * N / 3); if (!c) continue;
+      const w = Math.min(54, c.run - 16), off = half + 10 + w / 2;
+      for (let r = -1; r <= 1; r++) {
+        const j = (c.i + r * 4 + N) % N, d = { x: tr.x[j] + tr.nx[j] * c.side * off, y: tr.y[j] + tr.ny[j] * c.side * off, ang: tr.a[j] + Math.PI / 2, w };
+        if (r) Object.assign(d, { h: Math.round(w * .62), flag: tr.def.country }); else Object.assign(d, { h: 14, name: tr.def.country });
+        decals.push(d);
+      }
+    }
   }
   tr.decals = decals;
   // ---- braking boards and marshal posts ----
