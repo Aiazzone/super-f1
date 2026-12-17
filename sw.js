@@ -6,7 +6,7 @@ const CACHE = 'superf1-172278c716';
 const SHELL = ['./', './index.html', './css/style.css', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png',
   './src/util.js', './src/i18n.js', './src/lang/it.js', './src/lang/pt.js', './src/lang/en.js', './src/gl2d.js', './src/voxels.js', './src/models.js', './src/teams.js', './src/flags.js', './src/circuits.js', './src/tracks.js', './src/save.js',
-  './src/audio.js', './src/haptics.js', './src/music.js', './src/input.js', './src/physics.js', './src/sim.js', './src/weather.js', './src/sky.js', './src/trackside.js', './src/damage.js', './src/drs.js', './src/ambient.js', './src/game.js', './src/quali.js', './src/render.js', './src/hud.js',
+  './src/audio.js', './src/haptics.js', './src/music.js', './src/engine.js', './src/input.js', './src/physics.js', './src/sim.js', './src/weather.js', './src/sky.js', './src/trackside.js', './src/damage.js', './src/drs.js', './src/ambient.js', './src/game.js', './src/quali.js', './src/render.js', './src/hud.js',
   './src/celebrate.js', './src/radio.js', './src/net.js', './src/ui.js', './src/pwa.js', './src/main.js'];
 
 self.addEventListener('install', e => {

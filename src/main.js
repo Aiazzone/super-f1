@@ -34,11 +34,7 @@ function frame(now) {
   if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').className = ''; }
   render(dt); if (ctx.endFrame) ctx.endFrame();
   if (G && G.player && !G.paused && !$('hud').hidden) updateHUD();
-  if (G && G.player && G.active && !G.paused && !G.demo) {
-    const p = G.player, sp = Math.hypot(p.vx, p.vy), vtop = VTOP * p.team.top, r = sp / vtop * 8, gear = Math.min(7.99, r);
-    const rpm = G.phase === 'run' ? (gear < 1 ? .3 + gear * .6 : .45 + (gear % 1) * .55) : .3 + p.thr * .6 + (readInput().thr ? .4 : 0);
-    engineSet(clamp(rpm, 0, 1.2), readInput().thr, true);
-  } else engineSet(0, 0, false);
+  engineFrame(dt);
 }
 
 // ================= boot =================
@@ -46,5 +42,6 @@ requestAnimationFrame(t => { lastT = t; frame(t); });
 try { for (const t of TRACKS) geometry(t.id); } catch (e) { console.error(e); }
 if (new URLSearchParams(location.search).get('lan') === 'create') netAutoCreate();   // opened by the LAN launcher
 else showTitle();
+audioInit(); setTimeout(tapScreen, 200);   // sound now if the browser allows it, else "press a key"
 applyLang();
 window.__apex = window.__sf1 = { G: () => G, TRACKS, geometry, fullTrack, refLap, S, makeRace, step: (n) => { for (let i = 0; i < n; i++) step(1 / 120); } };

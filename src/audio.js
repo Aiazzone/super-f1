@@ -1,22 +1,28 @@
 'use strict';
 // ================= audio =================
-let AC = null, ENG = null;
+let AC = null;
+// Browsers let a page make sound only after a touch, a click or a key. The game tries at
+// start-up anyway (some browsers allow it); if the sound stays blocked, a "press a key" screen
+// takes that first press (tapScreen), so the menu music starts at once.
 function audioInit() {
-  if (AC || !S.audio) return;
+  if (!S.audio) return;
+  if (AC) { if (AC.state === 'suspended') AC.resume().catch(() => { }); return; }
   try {
     AC = new (window.AudioContext || window.webkitAudioContext)();
-    const o1 = AC.createOscillator(), o2 = AC.createOscillator(), f = AC.createBiquadFilter(), g = AC.createGain();
-    o1.type = 'sawtooth'; o2.type = 'square'; f.type = 'lowpass'; f.frequency.value = 900; g.gain.value = 0;
-    o1.connect(f); o2.connect(f); f.connect(g); g.connect(AC.destination); o1.start(); o2.start();
-    ENG = { o1, o2, f, g };
+    AC.onstatechange = () => { if (AC.state === 'running') tapHide(); };
   } catch (e) { AC = null; }
 }
-function engineSet(rpm, thr, on) {
-  if (!ENG) return; const t = AC.currentTime, fr = 70 + rpm * 300;
-  ENG.o1.frequency.setTargetAtTime(fr, t, .03); ENG.o2.frequency.setTargetAtTime(fr * .5, t, .03);
-  ENG.f.frequency.setTargetAtTime(500 + thr * 1600 + rpm * 500, t, .05);
-  ENG.g.gain.setTargetAtTime(on && S.audio ? .025 + .035 * thr : 0, t, .06);
+function tapHide() { const el = $('tap'); if (el) el.remove(); }
+function tapScreen() {
+  if (!S.audio || !AC || AC.state === 'running' || $('tap')) return;
+  const el = document.createElement('div'); el.id = 'tap';
+  el.innerHTML = '<div class="logo"><h1>Super<br><span>F1</span></h1></div><p class="pix">' + loc('ui.tap') + '</p>';
+  document.body.appendChild(el);
+  const go = e => { e.preventDefault(); e.stopPropagation(); audioInit(); tapHide(); removeEventListener('pointerdown', go, true); removeEventListener('keydown', go, true); };
+  addEventListener('pointerdown', go, true); addEventListener('keydown', go, true);
 }
+// the engines are in engine.js; this only silences them (pause)
+function engineSet(rpm, thr, on) { if (!on) engineMute(); }
 function beep(freq, dur, vol, type) {
   if (!AC || !S.audio) return;
   try { const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime; o.type = type || 'sine'; o.frequency.value = freq; g.gain.setValueAtTime(vol || .08, t); g.gain.exponentialRampToValueAtTime(.0001, t + dur); o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + dur + .02); } catch (e) { }

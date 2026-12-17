@@ -21,7 +21,7 @@ function updateHUD() {
   const tr = g.tr, sp = Math.hypot(p.vx, p.vy);
   const kmh = sp * KMH * (S.units ? .621 : 1);
   setText(hud.speed, String(Math.round(kmh)));
-  const vtop = VTOP * p.team.top, gear = sp < 3 ? 'N' : String(Math.min(8, 1 + Math.floor(sp / vtop * 8)));
+  const vtop = VTOP * p.team.top, gear = sp < 3 ? 'N' : String(p._eng ? p._eng.gear : engGearFor(sp / vtop));   // the gear you hear
   setText(hud.gear, gear);
   const rt = raceTime();
   if (g.mode === 'quali') {
@@ -70,7 +70,7 @@ function updateHUD() {
       if (d > 0 && d < 520 && c.v < VTOP * .82) {
         const r = c.v / VTOP, sev = r < .38 ? 3 : r < .55 ? 2 : r < .7 ? 1 : 0;
         const names = locl('hud.corners'), cols = ['#46d98a', '#ffd23f', '#ff8a2a', '#ff5a5a'];
-        const gearS = Math.min(8, 1 + Math.floor(c.v / VTOP * 8));
+        const gearS = engGearFor(c.v / VTOP);
         hud.corner.style.setProperty('--c', cols[sev]);
         setHTML(hud.corner, cornerSvg(c.dir, sev) + '<div>' + loc('hud.corner', { name: names[sev], g: gearS }) + '<small>' + Math.round(d * MPX / 10) * 10 + ' m</small></div>');
         shown = true; break;

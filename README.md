@@ -24,6 +24,8 @@ the normal 2D canvas.
   qualifying.
 - Weather that changes during the race (rain, showers that stop), sunset and night races.
 - Optional fuel, tyre wear and car damage, with pit stops; DRS on the straights.
+- Synthesised F1 engine sounds, a different one for each team, with gear shifts and the
+  Doppler effect of the cars going by; dance music in the menus.
 - Team radio with a speaking team principal, celebrations on the podium.
 - A living circuit: marshals, photographers, car parks, ponds, flags and confetti on the grandstands,
   birds, seagulls and butterflies, the TV helicopter, an advertising blimp and aerobatic jets.
@@ -91,7 +93,7 @@ Share → **Add to Home Screen**.
 index.html            game page (multi-file version)
 css/style.css         style
 src/                  JavaScript code, one file per topic
-  util.js gl2d.js voxels.js models.js teams.js tracks.js save.js audio.js music.js input.js
+  util.js gl2d.js voxels.js models.js teams.js tracks.js save.js audio.js music.js engine.js input.js
   haptics.js physics.js sim.js weather.js sky.js trackside.js damage.js drs.js ambient.js game.js
   quali.js render.js hud.js celebrate.js radio.js net.js ui.js pwa.js i18n.js main.js
   flags.js circuits.js (generated)

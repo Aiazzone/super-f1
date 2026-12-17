@@ -254,6 +254,11 @@ table.board tr.you td{background:var(--hot);color:#fff;border-color:transparent}
 @keyframes rollup{0%{clip-path:inset(0 0 0 0)}60%{clip-path:inset(0 0 calc(100% - 3px) 0)}100%{clip-path:inset(0 0 calc(100% - 3px) 100%)}}
 @keyframes rowIn{from{opacity:0;transform:translateX(16px)}to{opacity:1;transform:none}}
 @keyframes blink{50%{opacity:.2}}
+/* "press a key": the first press turns the sound on (browsers block it before) */
+#tap{position:fixed;inset:0;z-index:50;background:rgba(16,18,23,.97);display:flex;flex-direction:column;justify-content:center;align-items:center;gap:28px;cursor:pointer;text-align:center}
+#tap .logo{padding:0;align-items:center}
+#tap p{font-size:14px;letter-spacing:.12em;text-transform:uppercase;color:#fff;animation:blink 1.1s steps(2) infinite;margin:0 20px}
+@media (prefers-reduced-motion:reduce){#tap p{animation:none}}
 @media (prefers-reduced-motion:reduce){.unroll,.rollup,#b-list li{animation:none}}
 @media (max-width:620px){.radio{top:calc(var(--st) + 190px);width:min(280px,62vw)}#r-text{font-size:14px}.board-p{width:168px;top:calc(var(--st) + 236px)}#b-list li{font-size:12px;gap:4px}}
 @media (max-height:480px){.board-p{top:calc(var(--st) + 120px);max-height:calc(100% - 140px);overflow:hidden}.radio{top:calc(var(--st) + 70px)}}
@@ -859,7 +864,8 @@ LANG.it = {
   "ui.team.prev": "Precedente",
   "ui.team.top": "Velocità max",
   "ui.team.yours": "La tua scuderia",
-  "ui.title.blurb": "Monoposto in pixel su quattro circuiti ispirati ai grandi tracciati del mondiale. Un campionato da vincere.",
+  "ui.title.blurb": "Monoposto in pixel sui 24 circuiti del calendario mondiale. Un campionato da vincere.",
+  "ui.tap": "Tocca lo schermo o premi un tasto",
   "ui.title.champ": "Campionato",
   "ui.title.champNew": "4 Gran Premi · {n} piloti",
   "ui.title.champRound": "Gara {n} di {tot}",
@@ -1304,7 +1310,8 @@ LANG.pt = {
   "ui.team.prev": "Anterior",
   "ui.team.top": "Velocidade máx.",
   "ui.team.yours": "Sua equipe",
-  "ui.title.blurb": "Monopostos em pixels em quatro circuitos inspirados nas grandes pistas do mundial. Um campeonato para vencer.",
+  "ui.title.blurb": "Monopostos em pixels nos 24 circuitos do calendário do mundial. Um campeonato para vencer.",
+  "ui.tap": "Toque na tela ou aperte uma tecla",
   "ui.title.champ": "Campeonato",
   "ui.title.champNew": "4 Grandes Prêmios · {n} pilotos",
   "ui.title.champRound": "Corrida {n} de {tot}",
@@ -1749,7 +1756,8 @@ LANG.en = {
   "ui.team.prev": "Previous",
   "ui.team.top": "Top speed",
   "ui.team.yours": "Your team",
-  "ui.title.blurb": "Pixel single-seaters on four circuits inspired by the great world championship tracks. A championship to win.",
+  "ui.title.blurb": "Pixel single-seaters on the 24 circuits of the world championship calendar. A championship to win.",
+  "ui.tap": "Tap the screen or press a key",
   "ui.title.champ": "Championship",
   "ui.title.champNew": "4 Grands Prix · {n} drivers",
   "ui.title.champRound": "Race {n} of {tot}",
@@ -3323,23 +3331,29 @@ for (const x of DIFF) Object.defineProperty(x, 'n', { get() { return loc('save.d
 // ---------- src/audio.js ----------
 'use strict';
 // ================= audio =================
-let AC = null, ENG = null;
+let AC = null;
+// Browsers let a page make sound only after a touch, a click or a key. The game tries at
+// start-up anyway (some browsers allow it); if the sound stays blocked, a "press a key" screen
+// takes that first press (tapScreen), so the menu music starts at once.
 function audioInit() {
-  if (AC || !S.audio) return;
+  if (!S.audio) return;
+  if (AC) { if (AC.state === 'suspended') AC.resume().catch(() => { }); return; }
   try {
     AC = new (window.AudioContext || window.webkitAudioContext)();
-    const o1 = AC.createOscillator(), o2 = AC.createOscillator(), f = AC.createBiquadFilter(), g = AC.createGain();
-    o1.type = 'sawtooth'; o2.type = 'square'; f.type = 'lowpass'; f.frequency.value = 900; g.gain.value = 0;
-    o1.connect(f); o2.connect(f); f.connect(g); g.connect(AC.destination); o1.start(); o2.start();
-    ENG = { o1, o2, f, g };
+    AC.onstatechange = () => { if (AC.state === 'running') tapHide(); };
   } catch (e) { AC = null; }
 }
-function engineSet(rpm, thr, on) {
-  if (!ENG) return; const t = AC.currentTime, fr = 70 + rpm * 300;
-  ENG.o1.frequency.setTargetAtTime(fr, t, .03); ENG.o2.frequency.setTargetAtTime(fr * .5, t, .03);
-  ENG.f.frequency.setTargetAtTime(500 + thr * 1600 + rpm * 500, t, .05);
-  ENG.g.gain.setTargetAtTime(on && S.audio ? .025 + .035 * thr : 0, t, .06);
+function tapHide() { const el = $('tap'); if (el) el.remove(); }
+function tapScreen() {
+  if (!S.audio || !AC || AC.state === 'running' || $('tap')) return;
+  const el = document.createElement('div'); el.id = 'tap';
+  el.innerHTML = '<div class="logo"><h1>Super<br><span>F1</span></h1></div><p class="pix">' + loc('ui.tap') + '</p>';
+  document.body.appendChild(el);
+  const go = e => { e.preventDefault(); e.stopPropagation(); audioInit(); tapHide(); removeEventListener('pointerdown', go, true); removeEventListener('keydown', go, true); };
+  addEventListener('pointerdown', go, true); addEventListener('keydown', go, true);
 }
+// the engines are in engine.js; this only silences them (pause)
+function engineSet(rpm, thr, on) { if (!on) engineMute(); }
 function beep(freq, dur, vol, type) {
   if (!AC || !S.audio) return;
   try { const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime; o.type = type || 'sine'; o.frequency.value = freq; g.gain.setValueAtTime(vol || .08, t); g.gain.exponentialRampToValueAtTime(.0001, t + dur); o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + dur + .02); } catch (e) { }
@@ -3378,62 +3392,107 @@ function hapticCar(c) {
 'use strict';
 // ================= menu music and crowd =================
 // Everything is synthesised with WebAudio: no audio files.
-// Music: an original 8-bar loop in A minor at 140 bpm (lead, bass, arpeggio, drums),
-// scheduled a little ahead of time so it never stutters. It plays while a menu is on screen.
+// Music: an original dance track in F minor at 126 bpm, 24 bars, then it loops from bar 5:
+//   bars 1-4   intro: kick, hats, the bass with its filter opening;
+//   bars 5-12  A: clap, off-beat chord stabs, the lead melody;
+//   bars 13-16 break: no kick, a pad, a snare roll getting faster and a rising noise;
+//   bars 17-24 drop: everything, the lead an octave up and a 16th arpeggio.
+// The synths "pump": their volume dips on every kick (sidechain), and the lead has an echo.
+// Everything is scheduled a little ahead of time so it never stutters.
 // Crowd: filtered noise shaped like voices, louder near the grandstands, with random cheers.
 const MUS = { on: false, bus: null, next: 0, step: 0, timer: 0, noise: null };
 const CRWD = { bus: null, near: 0, lv: 0, cheer: 0, cheerT: 3, f1: null, f2: null };
 
-const M_BPM = 140, M_STEP = 60 / M_BPM / 4;               // a 16th note
-// melody in 8th notes, MIDI numbers; 0 = hold the previous note, -1 = rest
+const M_BPM = 126, M_STEP = 60 / M_BPM / 4;               // a 16th note
+// chords, one per bar: Fm, Db, Ab, Eb
+const M_ROOT = [41, 37, 44, 39];
+const M_CHORD = [[53, 56, 60], [53, 56, 61], [51, 56, 60], [51, 55, 58]];
+// lead in 8th notes over 8 bars (MIDI numbers); 0 = hold the previous note, -1 = rest
 const M_LEAD = [
-  76, 0, 74, 76, 72, 0, 69, 0,   72, 0, 74, 72, 69, 0, 65, 0,
-  67, 0, 72, 76, 79, 0, 76, 0,   74, 0, 0, 71, 67, 0, 71, 74,
-  76, 0, 74, 76, 81, 0, 79, 76,  77, 0, 76, 74, 72, 0, 69, 72,
-  74, 0, 76, 74, 71, 0, 67, 71,  68, 0, 71, 74, 76, 0, 0, -1];
-const M_ROOT = [45, 41, 48, 43, 45, 41, 43, 40];
-const M_CHORD = [[57, 60, 64], [53, 57, 60], [55, 60, 64], [55, 59, 62], [57, 60, 64], [53, 57, 60], [55, 59, 62], [56, 59, 64]];
-const M_BASS = [0, 0, 12, 0, 7, 0, 12, 7];               // per 8th note, semitones over the root
+  72, 0, 72, 75, 77, 0, 75, 72,   73, 0, 72, 70, 68, 0, 70, 72,
+  75, 0, 72, 68, 72, 0, 75, 77,   79, 0, 77, 75, 70, 0, 72, 75,
+  72, 0, 72, 75, 77, 0, 80, 79,   77, 0, 75, 73, 72, 0, 73, 75,
+  72, 0, 68, 72, 75, 0, 77, 75,   75, 0, 0, 0, -1, 0, 0, 0];
 const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
 
 function noiseBuf() {
-  if (MUS.noise) return MUS.noise;
+  if (MUS.noise && MUS.noise.sampleRate === AC.sampleRate) return MUS.noise;
   const b = AC.createBuffer(1, AC.sampleRate * 2, AC.sampleRate), d = b.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   return (MUS.noise = b);
 }
-function mNote(t, f, dur, type, vol, cut) {
-  const o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.value = f;
-  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .006); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
-  if (cut) { const fl = AC.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = cut; o.connect(fl); fl.connect(g); } else o.connect(g);
-  g.connect(MUS.bus); o.start(t); o.stop(t + dur + .03);
+// the buses: drums straight to the master; synths through the pumping gain; an echo for the lead
+function musBuses() {
+  const m = AC.createGain(); m.gain.value = 0; m.connect(AC.destination);
+  const syn = AC.createGain(); syn.connect(m);
+  const dl = AC.createDelay(1), fb = AC.createGain(), dlf = AC.createBiquadFilter(), send = AC.createGain();
+  dl.delayTime.value = M_STEP * 3; fb.gain.value = .32; dlf.type = 'lowpass'; dlf.frequency.value = 2400; send.gain.value = .5;
+  send.connect(dl); dl.connect(dlf); dlf.connect(fb); fb.connect(dl); dlf.connect(syn);
+  Object.assign(MUS, { bus: m, syn, send });
 }
-function mNoise(t, dur, vol, type, freq) {
+function mEnv(g, t, vol, att, dur) {
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + att); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+}
+// a note from a few detuned saws (supersaw), through a low-pass filter
+function mSaw(t, f, dur, vol, cut, o) {
+  o = o || {};
+  const g = AC.createGain(), fl = AC.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = cut; fl.Q.value = o.q || 1;
+  if (o.sweep) { fl.frequency.setValueAtTime(cut * .35, t); fl.frequency.exponentialRampToValueAtTime(cut, t + o.sweep); }
+  mEnv(g, t, vol, o.att || .005, dur);
+  for (const dt of o.det || [-14, 0, 14]) { const s = AC.createOscillator(); s.type = o.type || 'sawtooth'; s.frequency.value = f; s.detune.value = dt; s.connect(fl); s.start(t); s.stop(t + dur + .05); }
+  fl.connect(g); g.connect(MUS.syn); if (o.echo) g.connect(MUS.send);
+}
+function mNoise(t, dur, vol, type, freq, q) {
   const s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain();
-  s.buffer = noiseBuf(); f.type = type; f.frequency.value = freq;
+  s.buffer = noiseBuf(); f.type = type; f.frequency.value = freq; if (q) f.Q.value = q;
   g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
   s.connect(f); f.connect(g); g.connect(MUS.bus); s.start(t, Math.random()); s.stop(t + dur + .02);
 }
 function mKick(t) {
   const o = AC.createOscillator(), g = AC.createGain();
-  o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(42, t + .12);
-  g.gain.setValueAtTime(.9, t); g.gain.exponentialRampToValueAtTime(.0001, t + .2);
-  o.connect(g); g.connect(MUS.bus); o.start(t); o.stop(t + .22);
+  o.frequency.setValueAtTime(160, t); o.frequency.exponentialRampToValueAtTime(48, t + .09);
+  g.gain.setValueAtTime(1, t); g.gain.exponentialRampToValueAtTime(.0001, t + .28);
+  o.connect(g); g.connect(MUS.bus); o.start(t); o.stop(t + .3);
+  mNoise(t, .012, .25, 'highpass', 3000);                       // click
+  MUS.syn.gain.setValueAtTime(.25, t); MUS.syn.gain.linearRampToValueAtTime(1, t + M_STEP * 3.2);   // sidechain pump
+}
+function mClap(t) { for (let k = 0; k < 3; k++) mNoise(t + k * .011, k < 2 ? .02 : .16, .3, 'bandpass', 1300, 1.2); }
+// the noise that rises during the break (4 bars)
+function mRiser(t, len) {
+  const s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain();
+  s.buffer = noiseBuf(); s.loop = true; f.type = 'bandpass'; f.Q.value = 3;
+  f.frequency.setValueAtTime(300, t); f.frequency.exponentialRampToValueAtTime(7000, t + len);
+  g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.3, t + len); g.gain.setValueAtTime(.0001, t + len + .01);
+  s.connect(f); f.connect(g); g.connect(MUS.bus); s.start(t); s.stop(t + len + .05);
 }
 function mSchedule(i, t) {
-  const bar = (i >> 4) % 8, s16 = i % 16, e8 = s16 >> 1, root = M_ROOT[bar];
+  const b = i >> 4, sb = b < 24 ? b : 4 + (b - 4) % 20, s = i % 16, ch = sb % 4, root = M_ROOT[ch], chord = M_CHORD[ch];
+  const intro = sb < 4, brk = sb >= 12 && sb < 16, drop = sb >= 16, full = !intro && !brk;
   // drums
-  if (s16 === 0 || s16 === 8 || (s16 === 10 && bar % 2)) mKick(t);
-  if (s16 === 4 || s16 === 12) mNoise(t, .14, .35, 'highpass', 1400);
-  if (s16 % 2 === 0) mNoise(t, s16 === 14 ? .09 : .035, .12, 'highpass', 7000);
-  if (bar === 7 && s16 >= 12) mNoise(t, .08, .22, 'bandpass', 2400);          // fill before the loop
-  // bass on 8ths, arpeggio on 16ths
-  if (s16 % 2 === 0) mNote(t, mtof(root + M_BASS[e8]), M_STEP * 1.8, 'square', .16, 700);
-  const ch = M_CHORD[bar]; mNote(t, mtof(ch[s16 % 3] + 12), M_STEP * .9, 'triangle', .07);
+  if (s % 4 === 0 && !brk) mKick(t);
+  if (full && (s === 4 || s === 12)) mClap(t);
+  if (!brk) { if (s % 4 === 2) mNoise(t, .1, .13, 'highpass', 7000); else if (!intro || sb >= 2) mNoise(t, .03, .05, 'highpass', 9000); }
+  if (brk) {                                                    // snare roll: quarters, 8ths, 16ths, louder and higher
+    const k = (sb - 12) * 16 + s, every = sb === 12 ? 4 : sb === 13 ? 2 : 1;
+    if (s % every === 0) mNoise(t, .07, .12 + .3 * k / 64, 'bandpass', 1500 + k * 45, 1.4);
+    if (k === 0) mRiser(t, M_STEP * 64);
+  }
+  if (sb === 15 && s === 15) mNoise(t, .5, .25, 'highpass', 4000);   // crash into the drop
+  // bass: off-beat 8ths (the pumping house bass); in the drop also the 16th after
+  const bcut = intro ? 250 + 650 * (sb * 16 + s) / 64 : 900;
+  if (!brk && s % 4 === 2) mSaw(t, mtof(root), M_STEP * 1.7, .3, bcut, { det: [-6, 6], q: 4 });
+  if (drop && s % 4 === 3) mSaw(t, mtof(root + 12), M_STEP * .8, .16, 1100, { det: [0], q: 3 });
+  // chords: off-beat stabs in A and the drop, a long pad in the break
+  if (full && s % 4 === 2) for (const n of chord) mSaw(t, mtof(n + 12), M_STEP * 1.5, .045, drop ? 3800 : 2600, { det: [-18, -6, 6, 18] });
+  if (brk && s === 0) { mSaw(t, mtof(root), M_STEP * 16, .12, 300, { att: M_STEP * 4, det: [0] }); }
+  if (brk && s === 0) for (const n of chord) mSaw(t, mtof(n + 12), M_STEP * 16, .09, 2200, { att: M_STEP * 6, det: [-12, 0, 12], sweep: M_STEP * 12 });
+  // arpeggio in the drop: chord notes two octaves up, 16ths
+  if (drop) mSaw(t, mtof(chord[[0, 1, 2, 1][s % 4]] + 24 + (s >= 8 ? 12 : 0)), M_STEP * .7, .035, 5000, { det: [0], type: 'square', echo: true });
   // lead
-  if (s16 % 2 === 0) {
-    const k = bar * 8 + e8, n = M_LEAD[k];
-    if (n > 0) { let len = 1; while (k + len < M_LEAD.length && M_LEAD[k + len] === 0 && len < 4) len++; mNote(t, mtof(n), M_STEP * 2 * len * .92, 'square', .12, 2600); }
+  if (full && s % 2 === 0) {
+    const k = ((sb - 4) % 8) * 8 + (s >> 1), n = M_LEAD[k];
+    if (n > 0) { let len = 1; while (k + len < M_LEAD.length && M_LEAD[k + len] === 0 && len < 4) len++;
+      mSaw(t, mtof(n + (drop ? 12 : 0)), M_STEP * 2 * len * .9, drop ? .07 : .08, drop ? 4200 : 3000, { det: [-9, 9], echo: true }); }
   }
 }
 function musicWanted() {
@@ -3462,10 +3521,10 @@ function musicStep(dt) {
   if (!AC) return;
   // ---- music ----
   const want = !!(S.audio && S.music && musicWanted());
-  if (want && !MUS.bus) { MUS.bus = AC.createGain(); MUS.bus.gain.value = 0; MUS.bus.connect(AC.destination); }
+  if (want && !MUS.bus) musBuses();
   if (MUS.bus) {
     const t = AC.currentTime;
-    if (want !== MUS.on) { MUS.on = want; MUS.bus.gain.setTargetAtTime(want ? .16 : 0, t, want ? .3 : .12); if (want) { MUS.next = t + .08; MUS.step = 0; } }
+    if (want !== MUS.on) { MUS.on = want; MUS.bus.gain.setTargetAtTime(want ? .45 : 0, t, want ? .3 : .12); if (want) { MUS.next = t + .08; MUS.step = 0; } }
     if (MUS.on) while (MUS.next < t + .25) { mSchedule(MUS.step++, MUS.next); MUS.next += M_STEP; }
   }
   // ---- crowd ----
@@ -3484,6 +3543,204 @@ function musicStep(dt) {
 }
 // browsers only allow sound after a click or a key: start it at the very first one
 ['pointerdown', 'keydown'].forEach(ev => addEventListener(ev, function first() { audioInit(); removeEventListener(ev, first); }, { once: true }));
+
+// ---------- src/engine.js ----------
+'use strict';
+// ================= engine sound =================
+// A synthesised 1.6 litre V6 turbo hybrid, one voice per car that can be heard:
+//  - the player's car, always, in the middle;
+//  - the 3 nearest other cars, louder when close, panned left/right as they are on screen,
+//    with the Doppler effect when they go by (higher coming, lower going: "neeeow").
+// Each team has its own voice (ENG_VOICE): rev limit, colour of the harmonics, a resonance of
+// the exhaust, how much it growls, the pitch of the turbo.
+// Sound of one voice: the firing frequency (3 firings per turn of the crank in a V6: 600 Hz at
+// 12,000 rpm) on a wave with the team's harmonics, a lower crank tone, exhaust noise around the
+// harmonics, all through a soft saturation, the exhaust resonance and a filter that opens with
+// the throttle. Above it the whistle of the turbo and the whine of the electric motor (MGU-K),
+// stronger when the car brakes and recovers energy.
+// 8-speed gearbox: quick upshifts with an ignition cut, downshifts with a blip of the throttle,
+// pops and crackles off the throttle at high revs.
+// 8 forward gears, like a real F1 car. Share of the car's top speed at the rev limit, per gear:
+// the 8th is long, so at the normal top speed the engine runs at about 90% and only reaches the
+// limiter with the tow or the DRS.
+const ENG_GEARS = [.27, .38, .48, .58, .68, .79, .92, 1.1];
+// The cars of the game reach their top speed in about 3 s (a real one takes 10 or more): the
+// engine you hear follows a "sound speed" that may not climb a gear faster than these seconds
+// (full throttle), longer for the higher gears, about 6 s from standstill to 8th. Braking, it
+// follows the car at once (quick downshifts).
+const ENG_GEAR_T = [.45, .55, .65, .75, .9, 1.1, 1.4, 1.8];
+const ENG_UP = .965;   // upshift at this share of the rev limit
+// the gear the engine uses at a share of the top speed (also for the corner hints)
+function engGearFor(v) { for (let g = 1; g < 8; g++) if (v < ENG_GEARS[g - 1] * ENG_UP) return g; return 8; }
+const ENG_NEAR = 3;
+const ENGV = { bus: null, voices: [], waves: {}, curves: {}, params: {} };
+// the voice of each team, from its place in TEAMS: 11 different engines
+function engParams(team) {
+  if (ENGV.params[team.id]) return ENGV.params[team.id];
+  const k = Math.max(0, TEAMS.indexOf(team)), fr = m => (k * m) % 1;
+  const P = {
+    max: [12200, 11800, 12000, 11600, 12400, 11900, 12100, 11700, 12300, 11850, 12050][k % 11],
+    tilt: .62 + fr(.37) * .45,        // how fast the harmonics fade: lower = brighter, more buzz
+    odd: fr(.61) * .7,                // odd harmonics: hollow, rasping
+    third: fr(.43) * .9,              // every third harmonic: the "V6" beat
+    hb: 4 + (k * 3) % 9, bump: .4 + fr(.23) * 1.6,   // a band of harmonics pushed up
+    form: 850 + fr(.71) * 1700, formG: 3 + fr(.19) * 7,   // exhaust resonance (Hz, dB)
+    drive: 1.3 + fr(.53) * 2.4,       // saturation: higher = rougher
+    turbo: .8 + fr(.29) * .55,        // pitch of the turbo whistle
+    sub: .08 + fr(.47) * .3,          // crank tone (growl at low revs)
+    nzh: 1.7 + fr(.83) * 1.5,         // where the exhaust noise sits, in harmonics
+  };
+  return (ENGV.params[team.id] = P);
+}
+function engWave(ac, team) {
+  if (ENGV.waves[team.id] && ENGV.waves[team.id].ac === ac) return ENGV.waves[team.id].w;
+  const P = engParams(team), N = 40, re = new Float32Array(N), im = new Float32Array(N);
+  for (let n = 1; n < N; n++) {
+    let a = Math.pow(n, -P.tilt);
+    if (n % 2) a *= 1 + P.odd;
+    if (n % 3 === 0) a *= 1 + P.third;
+    a *= 1 + P.bump * Math.exp(-(((n - P.hb) / 2.2) ** 2));
+    im[n] = a * (n % 4 === 1 ? 1 : -1);   // mixed phases: a less "synthesizer" shape
+  }
+  const w = ac.createPeriodicWave(re, im);
+  ENGV.waves[team.id] = { ac, w };
+  return w;
+}
+function engCurve(drive) {
+  const key = drive.toFixed(2); if (ENGV.curves[key]) return ENGV.curves[key];
+  const n = 1024, c = new Float32Array(n), d = Math.tanh(drive);
+  for (let i = 0; i < n; i++) { const x = i / (n - 1) * 2 - 1; c[i] = Math.tanh(drive * x) / d; }
+  return (ENGV.curves[key] = c);
+}
+function engBus(ac) {
+  if (ENGV.bus && ENGV.bus.context === ac) return ENGV.bus;
+  const g = ac.createGain(), comp = ac.createDynamicsCompressor();
+  comp.threshold.value = -14; comp.ratio.value = 4; comp.attack.value = .004; comp.release.value = .15;
+  g.gain.value = 0; g.connect(comp); comp.connect(ac.destination);
+  ENGV.bus = g; ENGV.voices = [];
+  return g;
+}
+function engVoice(ac) {
+  const v = { team: null, car: null, f0: 0 };
+  v.osc = ac.createOscillator(); v.sub = ac.createOscillator(); v.sub.type = 'sawtooth';
+  v.subG = ac.createGain();
+  v.nz = ac.createBufferSource(); v.nz.buffer = noiseBuf(); v.nz.loop = true;
+  v.nzf = ac.createBiquadFilter(); v.nzf.type = 'bandpass'; v.nzf.Q.value = 1.3; v.nzG = ac.createGain();
+  v.pre = ac.createGain(); v.pre.gain.value = .55;
+  v.shp = ac.createWaveShaper(); v.shp.oversample = '2x';
+  v.form = ac.createBiquadFilter(); v.form.type = 'peaking'; v.form.Q.value = 1.6;
+  v.lp = ac.createBiquadFilter(); v.lp.type = 'lowpass'; v.lp.Q.value = .9;
+  v.cut = ac.createGain();                                   // ignition cut and blips
+  v.out = ac.createGain(); v.out.gain.value = 0;
+  v.pan = ac.createStereoPanner ? ac.createStereoPanner() : ac.createGain();
+  v.tb = ac.createOscillator(); v.tb.type = 'sine'; v.tbG = ac.createGain(); v.tbG.gain.value = 0;   // turbo
+  v.mg = ac.createOscillator(); v.mg.type = 'triangle'; v.mgG = ac.createGain(); v.mgG.gain.value = 0; // MGU-K
+  v.osc.connect(v.pre); v.sub.connect(v.subG); v.subG.connect(v.pre);
+  v.nz.connect(v.nzf); v.nzf.connect(v.nzG); v.nzG.connect(v.pre);
+  v.pre.connect(v.shp); v.shp.connect(v.form); v.form.connect(v.lp); v.lp.connect(v.cut); v.cut.connect(v.out);
+  v.tb.connect(v.tbG); v.tbG.connect(v.out); v.mg.connect(v.mgG); v.mgG.connect(v.out);
+  v.out.connect(v.pan); v.pan.connect(engBus(ac));
+  v.osc.start(); v.sub.start(); v.nz.start(0, Math.random() * 1.5); v.tb.start(); v.mg.start();
+  return v;
+}
+function engSetTeam(v, team, ac) {
+  if (v.team === team) return; v.team = team;
+  const P = engParams(team);
+  v.osc.setPeriodicWave(engWave(ac, team)); v.shp.curve = engCurve(P.drive);
+  v.form.frequency.value = P.form; v.form.gain.value = P.formG;
+}
+// gearbox and revs of a car; returns the rpm and marks the shifts (e.up / e.down)
+function engGearbox(c, P, sp, dt, phase) {
+  const e = c._eng || (c._eng = { gear: 1, rpm: 4000, cool: 0, up: 0, down: 0, load: 0, ve: 0, wob: Math.random() * 9 });
+  const thr = c.thr || 0, vtop = VTOP * c.team.top, v = sp / vtop;
+  e.up = e.down = 0; e.cool -= dt; e.load += ((thr > 0 ? 1 : 0) - e.load) * Math.min(1, dt * 14);
+  // the sound speed: climbs at most one gear in ENG_GEAR_T seconds, falls with the car
+  if (v > e.ve) { const g = e.gear, span = (ENG_GEARS[g - 1] - (g > 1 ? ENG_GEARS[g - 2] : 0)) * ENG_UP; e.ve = Math.min(v, e.ve + span / ENG_GEAR_T[g - 1] * dt); }
+  else e.ve += (v - e.ve) * Math.min(1, dt * 8);
+  const rpmIn = g => P.max * e.ve / ENG_GEARS[g - 1];
+  let target;
+  if (phase === 'lights' || phase === 'count' || sp < 3) {
+    e.gear = 1; e.wob += dt; e.ve = v;
+    if (c.player) target = thr > 0 ? P.max * .8 : 4200;
+    else {   // the others hold the launch revs on the grid, with a quick blip now and then
+      if ((e.blip = (e.blip || 0) - dt) < -1.2 && Math.random() < dt * .8) e.blip = .25;
+      target = P.max * (e.blip > 0 ? .9 : .7 + .03 * Math.sin(e.wob * .9));
+      e.load = e.blip > 0 ? 1 : .55;
+    }
+  } else {
+    if (e.cool <= 0 && e.gear < 8 && rpmIn(e.gear) > P.max * ENG_UP) { e.gear++; e.up = 1; e.cool = .14; }
+    // downshift: braking, as soon as the lower gear fits; otherwise (a lift) only if the revs fall low
+    else if (e.cool <= 0 && e.gear > 1 && rpmIn(e.gear - 1) < P.max * ((c.brk || 0) > 0 ? .93 : .72)) { e.gear--; e.down = 1; e.cool = .09; }
+    target = Math.max(rpmIn(e.gear), e.gear === 1 && thr > 0 ? P.max * .62 : 4500);
+  }
+  if (e.up || e.down) e.rpm = target;
+  else e.rpm += (target - e.rpm) * Math.min(1, dt * (target > e.rpm ? 18 : 10));
+  e.rpm = Math.min(e.rpm, P.max * 1.01);
+  return e;
+}
+// one crackle of the exhaust (off the throttle, on downshifts)
+function engPop(ac, v, t, vol) {
+  const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), d = .018 + Math.random() * .03;
+  s.buffer = noiseBuf(); f.type = 'bandpass'; f.frequency.value = 700 + Math.random() * 1600; f.Q.value = 2;
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + d);
+  s.connect(f); f.connect(g); g.connect(v.pan); s.start(t, Math.random() * 1.8); s.stop(t + d + .01);
+}
+// sets one voice for one car: gain = distance (0..1), pan -1..1, dop = Doppler factor
+function engDrive(ac, v, c, e, P, sp, gain, pan, dop, t, dt) {
+  const rpm = e.rpm, rn = rpm / P.max, load = e.load, brk = (c.brk || 0) > 0;
+  const f0 = rpm / 60 * 3 * dop;
+  v.osc.frequency.setTargetAtTime(f0, t, e.up || e.down ? .004 : .018);
+  v.sub.frequency.setTargetAtTime(f0 / 3, t, .02);
+  v.subG.gain.setTargetAtTime(P.sub * (1.15 - rn * .7), t, .05);
+  v.nzf.frequency.setTargetAtTime(Math.min(9000, f0 * P.nzh), t, .03);
+  v.nzG.gain.setTargetAtTime(.12 + .3 * load, t, .05);
+  v.lp.frequency.setTargetAtTime(900 + 4800 * load * (.4 + .6 * rn) + 1200 * rn, t, .04);
+  v.out.gain.setTargetAtTime(gain * (.32 + .68 * load) * (.55 + .45 * rn), t, .04);
+  if (v.pan.pan) v.pan.pan.setTargetAtTime(pan, t, .05);
+  v.tb.frequency.setTargetAtTime(P.turbo * (1600 + rpm * .52), t, .08);
+  v.tbG.gain.setTargetAtTime(gain * .05 * load * rn * rn, t, .12);
+  const harvest = !load || brk;
+  v.mg.frequency.setTargetAtTime((240 + sp * 7.5) * dop, t, .05);
+  v.mgG.gain.setTargetAtTime(gain * (sp > 40 ? (harvest ? .07 : .022) : 0), t, .1);
+  if (e.up) { v.cut.gain.cancelScheduledValues(t); v.cut.gain.setValueAtTime(1, t); v.cut.gain.linearRampToValueAtTime(.18, t + .012); v.cut.gain.linearRampToValueAtTime(1, t + .055); }
+  if (e.down) {
+    v.cut.gain.cancelScheduledValues(t); v.cut.gain.setValueAtTime(1, t); v.cut.gain.linearRampToValueAtTime(1.6, t + .02); v.cut.gain.linearRampToValueAtTime(1, t + .09);
+    if (gain > .12) for (let k = 0; k < 2; k++) engPop(ac, v, t + .02 + Math.random() * .08, .1 * gain);
+  }
+  if (!load && rn > .55 && gain > .12 && Math.random() < dt * 7 * rn) engPop(ac, v, t + Math.random() * .02, .07 * gain);
+}
+// every frame: choose the cars to hear and drive their voices
+function engineFrame(dt, at) {
+  if (!AC) return;
+  const ac = AC, t = at == null ? ac.currentTime : at, g = G;
+  const bus = engBus(ac);
+  const on = !!(S.audio && g && g.active && !g.paused && !g.demo && g.player && g.phase !== 'done');
+  bus.gain.setTargetAtTime(on ? .17 : 0, t, on ? .15 : .08);
+  if (!on) { for (const v of ENGV.voices) v.out.gain.setTargetAtTime(0, t, .05); return; }
+  while (ENGV.voices.length < 1 + ENG_NEAR) ENGV.voices.push(engVoice(ac));
+  const L = g.focus || g.player, th = S.cam === 1 ? 0 : -Math.PI / 2 - g.cam.a, cs = Math.cos(th), sn = Math.sin(th);
+  // the nearest others: keep a car in its voice while it stays among them
+  const near = g.cars.filter(c => c !== g.player && !c.out && !c.inPit).map(c => ({ c, d: Math.hypot(c.x - L.x, c.y - L.y) }))
+    .filter(o => o.d < 700).sort((a, b) => a.d - b.d).slice(0, ENG_NEAR).map(o => o.c);
+  const slots = ENGV.voices.slice(1);
+  for (const v of slots) if (v.car && !near.includes(v.car)) { v.car = null; v.out.gain.setTargetAtTime(0, t, .06); }
+  for (const c of near) if (!slots.some(v => v.car === c)) { const v = slots.find(v => !v.car); if (v) { v.car = c; v.out.gain.setValueAtTime(0, t); } }
+  ENGV.voices[0].car = g.player;
+  for (let k = 0; k < ENGV.voices.length; k++) {
+    const v = ENGV.voices[k], c = v.car; if (!c) continue;
+    engSetTeam(v, c.team, ac);
+    const P = engParams(c.team), sp = Math.hypot(c.vx, c.vy), e = engGearbox(c, P, sp, dt, g.phase);
+    if (k === 0) { engDrive(ac, v, c, e, P, sp, c.fin ? .5 : 1, 0, 1, t, dt); continue; }
+    const dx = c.x - L.x, dy = c.y - L.y, d = Math.hypot(dx, dy) || 1;
+    const gain = .75 / (1 + (d / 150) ** 2);
+    const pan = clamp((dx * cs - dy * sn) / 220, -1, 1) * .85;
+    // Doppler: speed of each car along the line between them (px/s are about km/h)
+    const vr = ((c.vx - (L.vx || 0)) * dx + (c.vy - (L.vy || 0)) * dy) / d / 3.6 * 1.4;
+    const dop = clamp(343 / (343 + vr), .75, 1.35);
+    engDrive(ac, v, c, e, P, sp, gain, pan, dop, t, dt);
+  }
+}
+function engineMute() { if (AC && ENGV.bus) ENGV.bus.gain.setTargetAtTime(0, AC.currentTime, .05); }
 
 // ---------- src/input.js ----------
 'use strict';
@@ -5244,7 +5501,7 @@ function updateHUD() {
   const tr = g.tr, sp = Math.hypot(p.vx, p.vy);
   const kmh = sp * KMH * (S.units ? .621 : 1);
   setText(hud.speed, String(Math.round(kmh)));
-  const vtop = VTOP * p.team.top, gear = sp < 3 ? 'N' : String(Math.min(8, 1 + Math.floor(sp / vtop * 8)));
+  const vtop = VTOP * p.team.top, gear = sp < 3 ? 'N' : String(p._eng ? p._eng.gear : engGearFor(sp / vtop));   // the gear you hear
   setText(hud.gear, gear);
   const rt = raceTime();
   if (g.mode === 'quali') {
@@ -5293,7 +5550,7 @@ function updateHUD() {
       if (d > 0 && d < 520 && c.v < VTOP * .82) {
         const r = c.v / VTOP, sev = r < .38 ? 3 : r < .55 ? 2 : r < .7 ? 1 : 0;
         const names = locl('hud.corners'), cols = ['#46d98a', '#ffd23f', '#ff8a2a', '#ff5a5a'];
-        const gearS = Math.min(8, 1 + Math.floor(c.v / VTOP * 8));
+        const gearS = engGearFor(c.v / VTOP);
         hud.corner.style.setProperty('--c', cols[sev]);
         setHTML(hud.corner, cornerSvg(c.dir, sev) + '<div>' + loc('hud.corner', { name: names[sev], g: gearS }) + '<small>' + Math.round(d * MPX / 10) * 10 + ' m</small></div>');
         shown = true; break;
@@ -6166,11 +6423,7 @@ function frame(now) {
   if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').className = ''; }
   render(dt); if (ctx.endFrame) ctx.endFrame();
   if (G && G.player && !G.paused && !$('hud').hidden) updateHUD();
-  if (G && G.player && G.active && !G.paused && !G.demo) {
-    const p = G.player, sp = Math.hypot(p.vx, p.vy), vtop = VTOP * p.team.top, r = sp / vtop * 8, gear = Math.min(7.99, r);
-    const rpm = G.phase === 'run' ? (gear < 1 ? .3 + gear * .6 : .45 + (gear % 1) * .55) : .3 + p.thr * .6 + (readInput().thr ? .4 : 0);
-    engineSet(clamp(rpm, 0, 1.2), readInput().thr, true);
-  } else engineSet(0, 0, false);
+  engineFrame(dt);
 }
 
 // ================= boot =================
@@ -6178,6 +6431,7 @@ requestAnimationFrame(t => { lastT = t; frame(t); });
 try { for (const t of TRACKS) geometry(t.id); } catch (e) { console.error(e); }
 if (new URLSearchParams(location.search).get('lan') === 'create') netAutoCreate();   // opened by the LAN launcher
 else showTitle();
+audioInit(); setTimeout(tapScreen, 200);   // sound now if the browser allows it, else "press a key"
 applyLang();
 window.__apex = window.__sf1 = { G: () => G, TRACKS, geometry, fullTrack, refLap, S, makeRace, step: (n) => { for (let i = 0; i < n; i++) step(1 / 120); } };
 </script>

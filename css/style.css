@@ -243,6 +243,11 @@ table.board tr.you td{background:var(--hot);color:#fff;border-color:transparent}
 @keyframes rollup{0%{clip-path:inset(0 0 0 0)}60%{clip-path:inset(0 0 calc(100% - 3px) 0)}100%{clip-path:inset(0 0 calc(100% - 3px) 100%)}}
 @keyframes rowIn{from{opacity:0;transform:translateX(16px)}to{opacity:1;transform:none}}
 @keyframes blink{50%{opacity:.2}}
+/* "press a key": the first press turns the sound on (browsers block it before) */
+#tap{position:fixed;inset:0;z-index:50;background:rgba(16,18,23,.97);display:flex;flex-direction:column;justify-content:center;align-items:center;gap:28px;cursor:pointer;text-align:center}
+#tap .logo{padding:0;align-items:center}
+#tap p{font-size:14px;letter-spacing:.12em;text-transform:uppercase;color:#fff;animation:blink 1.1s steps(2) infinite;margin:0 20px}
+@media (prefers-reduced-motion:reduce){#tap p{animation:none}}
 @media (prefers-reduced-motion:reduce){.unroll,.rollup,#b-list li{animation:none}}
 @media (max-width:620px){.radio{top:calc(var(--st) + 190px);width:min(280px,62vw)}#r-text{font-size:14px}.board-p{width:168px;top:calc(var(--st) + 236px)}#b-list li{font-size:12px;gap:4px}}
 @media (max-height:480px){.board-p{top:calc(var(--st) + 120px);max-height:calc(100% - 140px);overflow:hidden}.radio{top:calc(var(--st) + 70px)}}
