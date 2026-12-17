@@ -3,10 +3,9 @@
 A top-down pixel-art Formula racing game. It runs in the browser on PC (Windows, Linux,
 Mac) and on phones, and can be installed as an app.
 
-The race is drawn on the GPU with WebGL 2 (`src/gl2d.js`), so it stays smooth on slow
-processors too: on a Jetson Orin Nano a frame takes about 2–3 ms instead of 25–37 ms with the
-2D canvas. The game code still makes the Canvas 2D calls; `GL2D` turns them into batched
-triangles. Without WebGL 2, or with `?gl=0` at the end of the address, it uses the 2D canvas.
+It is drawn by the graphics card with **WebGL 2 (OpenGL ES 3.0 in the browser)**, so it runs
+smoothly on slow PCs and small boards too (e.g. NVIDIA Jetson). Browsers without WebGL 2 use
+the normal 2D canvas.
 
 **Play it now: https://aiazzone.github.io/super-f1/**
 
@@ -29,6 +28,7 @@ triangles. Without WebGL 2, or with `?gl=0` at the end of the address, it uses t
 - A living circuit: marshals, photographers, car parks, ponds, flags and confetti on the grandstands,
   birds, seagulls and butterflies, the TV helicopter, an advertising blimp and aerobatic jets.
 - Local network multiplayer for up to 11 drivers (free places go to the AI).
+- Drawn on the GPU with WebGL 2 / OpenGL ES 3.0, with a 2D canvas fallback.
 - Keyboard, gamepad and touch controls.
 - Three languages: Italian, Portuguese (Brazil), English (Options → Gameplay → Language).
 
@@ -103,7 +103,6 @@ tools/make_circuits.py builds src/circuits.js (real circuit layouts) from open G
 manifest.webmanifest  sw.js  icons/      install as an app (PWA)
 docs/screenshots/     pictures for this page
 sF1.html              GENERATED FILE: the whole game in one file
-CHANGELOG.md          change log
 ```
 
 The files in `src/` are plain scripts (not ES modules), loaded in order by `index.html`,
@@ -130,7 +129,6 @@ A missing text falls back to Italian, and then to the key itself, so it is easy 
 1. Edit `index.html`, `css/` or `src/` (never `sF1.html` by hand).
 2. Rebuild the single file: `python tools/build.py` (it also renews the app cache name in
    `sw.js`, so phones download the new version).
-3. Record the change in `CHANGELOG.md`.
 
 ## Credits and licence
 

@@ -2,3 +2,6 @@ __pycache__/
 *.pyc
 .DS_Store
 Thumbs.db
+
+# notes and decisions: kept on this PC only
+CHANGELOG.md
