@@ -21,7 +21,7 @@ const STEER = [
   { id: 'assisted', rate: 7, ret: 9, red: .5, exp: 1 },
 ];
 // k: overall pace of the AI; corner: extra cornering speed of the AI (with the grip to hold it)
-const DIFF = [{ id: 'easy', k: .88, corner: 1.02 }, { id: 'normal', k: .945, corner: 1.035 }, { id: 'hard', k: 1.0, corner: 1.055 }];
+const DIFF = [{ id: 'easy', k: .88, corner: 1.02, top: 1 }, { id: 'normal', k: .945, corner: 1.035, top: 1.006 }, { id: 'hard', k: 1.0, corner: 1.055, top: 1.014 }];
 // names (n) and descriptions (d) are resolved at read time from the language files
 for (const x of STEER) { Object.defineProperty(x, 'n', { get() { return loc('save.steer.' + this.id); }, enumerable: true }); Object.defineProperty(x, 'd', { get() { return loc('save.steer.' + this.id + '.d'); }, enumerable: true }); }
 for (const x of DIFF) Object.defineProperty(x, 'n', { get() { return loc('save.diff.' + this.id); }, enumerable: true });

@@ -4,7 +4,7 @@ function newCar(team, player, skill) {
   return { team, model: carModel(team), player, skill, aiGrip: 1, fuel: 100, tyre: 100, pit: null, inPit: false, fuelLap: 0, fuelUse: 0, x: 0, y: 0, vx: 0, vy: 0, ang: 0, steer: 0, yaw: 0, idx: 0, prevIdx: 0, lat: 0, surf: 0, lap: 0, half: true, prog: 0, lapStart: 0, best: Infinity, last: null, fin: false, finT: 0, avoid: 0, slip: 0, thr: 0, brk: 0, offT: 0, invalid: false, stuck: 0, wrongT: 0, laps: [] };
 }
 // AI opponents take corners faster on harder levels, with the extra grip to hold the line
-function aiPace(c, d) { const k = (DIFF[d] || DIFF[1]).corner; c.aiCorner = k; c.aiGrip = k * k; }
+function aiPace(c, d) { const D = DIFF[d] || DIFF[1], k = D.corner; c.aiCorner = k; c.aiGrip = k * k; c.aiTop = D.top; }   // aiTop: a touch more top speed on normal and hard
 function placeCar(c, p) { c.x = p.x; c.y = p.y; c.ang = p.ang; c.vx = c.vy = 0; c.idx = c.prevIdx = p.idx; c.steer = 0; }
 function locate(c, tr) {
   const N = tr.n; let best = c.idx, bd = 1e18;
@@ -21,7 +21,7 @@ function physics(c, inp, dt, tr) {
   const ch = Math.cos(c.ang), sh = Math.sin(c.ang);
   let vf = c.vx * ch + c.vy * sh, vl = -c.vx * sh + c.vy * ch;
   const off = c.surf >= 2, gm = c.surf === 3 ? .4 : off ? th.offGrip : 1;
-  const drs = c.drsK || 0, vtop = VTOP * T.top * (1 + c.slip * .06 + drs * DRS_TOP - (G && G.wet ? G.wet * WET_TOP : 0)) * (c.pit ? 0 : 1) + (c.pit ? PIT_V : 0);
+  const drs = c.drsK || 0, vtop = VTOP * T.top * (c.aiTop || 1) * (1 + c.slip * .06 + drs * DRS_TOP - (G && G.wet ? G.wet * WET_TOP : 0)) * (c.pit ? 0 : 1) + (c.pit ? PIT_V : 0);
   const sim = G && G.sim, pw = (sim ? simPower(c) : 1) * (c.hp != null ? .9 + c.hp * .001 : 1);
   let a = 0;
   if (inp.thr > 0) a += inp.thr * ACC * T.power * pw * Math.max(0, 1 - (Math.max(vf, 0) / vtop) ** 2) * (vf < 60 ? .85 + vf / 400 : 1) * wetTraction(vf);
