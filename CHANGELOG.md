@@ -4,6 +4,40 @@ Every change to the game must be recorded here, newest first.
 Since 2026-12-14 (part 4) the code lives in `index.html`, `css/` and `src/`; `sF1.html` is generated
 by `tools/build.py`. See `README.md`.
 
+
+## 2026-12-16
+
+### Chequered flag
+- The man with the chequered flag only appears on his platform when the leader is about to
+  finish the last lap (the last ~600 px before the line), and waves the flag with big sweeps
+  until the end of the race, the free edge of the cloth fluttering. Before, he stood there the
+  whole race with the flag rolled up.
+
+### The race is drawn on the GPU
+- New `src/gl2d.js`: `GL2D`, a WebGL 2 object with the Canvas 2D calls the race uses
+  (transforms, save/restore, globalAlpha, fillRect, drawImage, paths with moveTo/lineTo/arc/
+  ellipse, fill and stroke, radial gradients, patterns, fillText, 'lighter' and 'multiply';
+  'overlay' approximated). Everything goes to the GPU in large batches, up to 8 textures each.
+- Every canvas used as an image becomes a texture once. The ground tiles that get skid marks
+  are sent again at most every 100 ms (`_glv`, `_glLazy`, set by `groundCtx`).
+- The cars are drawn layer by layer straight on the GPU, outline included (`drawStackLiveGL`);
+  the time-trial ghost still goes through the small 2D canvas.
+- Textures not used for about 10 s are freed (old circuit, old texts); a lost WebGL context
+  reloads the page.
+- Without WebGL 2, or with `?gl=0` in the address, the game uses the 2D canvas as before.
+- Jetson Orin Nano, Hungary, 1280x720: 2–3 ms a frame instead of 25–37 ms.
+- The whole circuit (ground tiles, buildings, shadows, cars) is sent to the GPU during the loading
+  screen (`glWarm`); skid marks are sent again at most 4 times a second.
+
+### Steady frames (micro-stutters in Firefox)
+- Firefox rounds the frame time to the millisecond (16, 17, 16, 17 ms at 60 Hz): the physics,
+  in fixed 1/120 s steps, ran 1 step, then 3, then 1 instead of 2 every frame, and the cars moved
+  in jerks (in a test only 257 frames out of 1124 had 2 steps).
+- `steadyDt` in `main.js` measures the screen's refresh rate, snaps it to the usual rates
+  (30–240 Hz) and counts each normal frame as exactly one period, with the leftover time kept
+  half a step from the edge. A frame that is really late still counts its real time.
+  Same test: 1128 frames out of 1143 with 2 steps; the rest are frames the browser skipped.
+
 ## 2026-12-15 (part 9)
 
 ### The 2026 calendar: 24 real circuits

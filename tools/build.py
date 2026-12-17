@@ -41,7 +41,7 @@ def build():
         h.update(f.read_bytes())
     sw = ROOT / 'sw.js'
     s = sw.read_text(encoding='utf-8')
-    s2 = re.sub(r"const CACHE = 'superf1-[^']*';", "const CACHE = 'superf1-" + h.hexdigest()[:10] + "';", s)
+    s2 = re.sub(r"const CACHE = 'superf1v2?-[^']*';", "const CACHE = 'superf1-" + h.hexdigest()[:10] + "';", s)
     if s2 != s:
         sw.write_text(s2, encoding='utf-8')
     print('written', OUT, f'({len(html) // 1024} KB)')

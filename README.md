@@ -3,6 +3,11 @@
 A top-down pixel-art Formula racing game. It runs in the browser on PC (Windows, Linux,
 Mac) and on phones, and can be installed as an app.
 
+The race is drawn on the GPU with WebGL 2 (`src/gl2d.js`), so it stays smooth on slow
+processors too: on a Jetson Orin Nano a frame takes about 2–3 ms instead of 25–37 ms with the
+2D canvas. The game code still makes the Canvas 2D calls; `GL2D` turns them into batched
+triangles. Without WebGL 2, or with `?gl=0` at the end of the address, it uses the 2D canvas.
+
 **Play it now: https://aiazzone.github.io/super-f1/**
 
 ![Main menu](docs/screenshots/menu.png)
@@ -86,7 +91,7 @@ Share → **Add to Home Screen**.
 index.html            game page (multi-file version)
 css/style.css         style
 src/                  JavaScript code, one file per topic
-  util.js voxels.js models.js teams.js tracks.js save.js audio.js music.js input.js
+  util.js gl2d.js voxels.js models.js teams.js tracks.js save.js audio.js music.js input.js
   haptics.js physics.js sim.js weather.js sky.js trackside.js damage.js drs.js ambient.js game.js
   quali.js render.js hud.js celebrate.js radio.js net.js ui.js pwa.js i18n.js main.js
   flags.js circuits.js (generated)

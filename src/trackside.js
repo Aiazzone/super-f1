@@ -17,34 +17,43 @@ function peopleItems(g, tr, proj, list, dt) {
     list.push({ y: q[1], x: q[0], man: p, face: t[0] < q[0] ? -1 : 1 });
   }
 }
-// the chequered flag: waved from the leader's last lap until the end of the race
+// the chequered flag: the man climbs on his platform when the leader is about to finish the last
+// lap (the last ~600 px before the line) and waves the flag until the end of the race
+const CHEQ_LEAD = 600;
 function chequerOn() {
   const g = G; if (!g || g.mode === 'tt' || g.mode === 'quali' || g.phase === 'lights') return false;
   if (g.finOrder.length) return true;
-  for (const c of g.cars) if (c.lap >= g.laps) return true;
+  const fin = (g.laps + 1) * g.tr.len;   // lap 1 starts at the line, where prog is one lap
+  for (const c of g.cars) if (c.lap >= g.laps && fin - c.prog < CHEQ_LEAD) return true;
   return false;
 }
 function drawChequer(ctx, x, y, f, T) {
   const R = (px, py, w, h, col) => { ctx.fillStyle = col; ctx.fillRect(px, py, w, h); };
-  R(x - 6, y - 4, 13, 5, '#3a3d46'); R(x - 6, y - 4, 13, 1, '#8a8d96');              // platform
+  R(x - 6, y - 4, 13, 5, '#3a3d46'); R(x - 6, y - 4, 13, 1, '#8a8d96');              // platform, always there
+  if (!chequerOn()) return;
   y -= 4;
+  R(x - 3, y, 7, 1, 'rgba(0,0,0,.3)');                                                 // shadow at the feet
   R(x - 1, y - 4, 1, 4, '#1b1b20'); R(x + 1, y - 4, 1, 4, '#1b1b20');                // black trousers
   R(x - 3, y - 9, 7, 5, '#1b1b20'); R(x - 2, y - 9, 5, 5, '#f4f2ea');                // white shirt
   R(x - 1, y - 12, 3, 3, '#e2b48a'); R(x - 1, y - 12, 3, 1, '#2a2a30');
-  const on = chequerOn(), sw = on ? Math.sin(T * 9) : 0, hx = x + f * 3;
-  const tipX = Math.round(hx + f * (on ? 2 + sw * 5 : 1)), tipY = Math.round(y - (on ? 22 - Math.abs(sw) * 3 : 14));
+  // big sweeps from one side to the other, the cloth trailing behind the pole
+  const sw = Math.sin(T * 8), hx = x + f * 3;
+  R(hx - (f > 0 ? 1 : 0), y - 9, 2, 2, '#f4f2ea');                                     // raised arm
+  const tipX = Math.round(hx + sw * 7), tipY = Math.round(y - 21 + Math.abs(sw) * 4);
   ctx.strokeStyle = '#c8c8ce'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(hx + .5, y - 8 + .5); ctx.lineTo(tipX + .5, tipY + .5); ctx.stroke();
-  if (!on) { R(tipX - 1, tipY, 2, 6, '#1b1b20'); R(tipX, tipY + 1, 1, 4, '#f4f2ea'); return; }   // rolled up
-  const W = 10, H = 7, fx = sw * f >= 0 ? tipX : tipX - W, wob = Math.round(Math.sin(T * 18) * 1);
+  const W = 10, H = 7, back = Math.cos(T * 8) > 0 ? -1 : 1, fx = back > 0 ? tipX : tipX - W;
   R(fx - 1, tipY - 1, W + 2, H + 2, 'rgba(0,0,0,.45)');
-  for (let a = 0; a < W; a += 2) for (let b = 0; b < H; b += 2) R(fx + a, tipY + b + (a > W / 2 ? wob : 0), 2, 2, ((a + b) / 2) % 2 ? '#1b1b20' : '#f4f2ea');
+  for (let a = 0; a < W; a += 2) {
+    const far = back > 0 ? a : W - 2 - a, wob = Math.round(Math.sin(T * 20 - far * .5) * Math.min(2, far / 3));   // the free edge flutters
+    for (let b = 0; b < H; b += 2) R(fx + a, tipY + b + wob, 2, 2, ((a + b) / 2) % 2 ? '#1b1b20' : '#f4f2ea');
+  }
 }
 function drawPerson(ctx, e) {
   const p = e.man, x = Math.round(e.x), y = Math.round(e.y), f = e.face, T = G ? G.t : 0;
   const R = (px, py, w, h, col) => { ctx.fillStyle = col; ctx.fillRect(px, py, w, h); };
+  if (p.kind === 'chequer') { ctx.save(); ctx.translate(x, y); ctx.scale(1.4, 1.4); drawChequer(ctx, 0, 0, f, T); ctx.restore(); return; }   // a bit bigger than the marshals: he must be seen
   R(x - 2, y, 5, 1, 'rgba(0,0,0,.25)');                                    // shadow at the feet
   R(x - 1, y - 3, 1, 3, '#24242b'); R(x + 1, y - 3, 1, 3, '#24242b');      // legs
-  if (p.kind === 'chequer') { ctx.save(); ctx.translate(x, y); ctx.scale(1.4, 1.4); drawChequer(ctx, 0, 0, f, T); ctx.restore(); return; }   // a bit bigger than the marshals: he must be seen
   if (p.kind === 'marshal') {
     // orange overalls with a reflective band, a flag in the hand towards the track (waved now and then)
     R(x - 1, y - 4, 1, 4, '#24242b'); R(x + 1, y - 4, 1, 4, '#24242b');

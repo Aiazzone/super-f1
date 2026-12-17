@@ -96,6 +96,8 @@ function drawBakedShadow(ctx, m, sx, sy, ang) { const b = m.bake, s = b.shadow; 
 const SCR = 72, _scr = makeCanvas(SCR, SCR), _scrx = _scr.getContext('2d'), _sil = makeCanvas(SCR, SCR), _silx = _sil.getContext('2d');
 function drawStackLive(ctx, m, sx, sy, ang, o) {
   o = o || {};
+  if (ctx.isGL && !o.silhouette) return drawStackLiveGL(ctx, m, sx, sy, ang, o);
+  if (ctx.isGL) _sil._glv = (_sil._glv || 0) + 1;   // the ghost: drawn on the small canvas, sent again
   const { sw, sh, n, strip } = m, c = Math.cos(ang), s = Math.sin(ang), A = SCR / 2, B = SCR * 0.62;
   _scrx.setTransform(1, 0, 0, 1, 0, 0); _scrx.clearRect(0, 0, SCR, SCR); _scrx.imageSmoothingEnabled = false;
   for (let k = 0; k < n; k++) { _scrx.setTransform(c, s * SQ, -s, c * SQ, A, B - k); _scrx.drawImage(strip, k * sw, 0, sw, sh, -sw / 2, -sh / 2, sw, sh); }
@@ -104,6 +106,19 @@ function drawStackLive(ctx, m, sx, sy, ang, o) {
   _silx.globalCompositeOperation = 'copy'; _silx.drawImage(_scr, 0, 0); _silx.globalCompositeOperation = 'source-in'; _silx.fillStyle = 'rgb(20,18,30)'; _silx.fillRect(0, 0, SCR, SCR);
   ctx.drawImage(_sil, X - 1, Y); ctx.drawImage(_sil, X + 1, Y); ctx.drawImage(_sil, X, Y - 1); ctx.drawImage(_sil, X, Y + 1);
   ctx.drawImage(_scr, X, Y);
+}
+// WebGL: the layers go straight to the GPU, first the dark outline (each layer one pixel to the
+// left, right, up and down, as a silhouette), then the coloured layers; same place as drawStackLive
+function drawStackLiveGL(ctx, m, sx, sy, ang, o) {
+  const { sw, sh, n, strip } = m, c = Math.cos(ang), s = Math.sin(ang), A = SCR / 2, B = SCR * 0.62;
+  const ox = Math.round(sx - A) + A, oy = Math.round(sy - B - (o.lift || 0)) + B, hw = -sw / 2, hh = -sh / 2;
+  ctx.save();
+  for (let d = 0; d < 4; d++) {
+    const dx = d === 0 ? -1 : d === 1 ? 1 : 0, dy = d === 2 ? -1 : d === 3 ? 1 : 0;
+    for (let k = 0; k < n; k++) { ctx.setTransform(c, s * SQ, -s, c * SQ, ox + dx, oy + dy - k); ctx.drawImageTint(strip, k * sw, 0, sw, sh, hw, hh, sw, sh, 20 / 255, 18 / 255, 30 / 255); }
+  }
+  for (let k = 0; k < n; k++) { ctx.setTransform(c, s * SQ, -s, c * SQ, ox, oy - k); ctx.drawImage(strip, k * sw, 0, sw, sh, hw, hh, sw, sh); }
+  ctx.restore();
 }
 function drawStackShadowLive(ctx, m, sx, sy, ang) {
   const { sw, sh, n } = m;

@@ -1,6 +1,6 @@
 'use strict';
 // ================= rendering =================
-const cv = $('game'), ctx = cv.getContext('2d');
+const cv = $('game'), ctx = makeGameCtx(cv);   // WebGL (src/gl2d.js) or, without it, the 2D canvas
 let VW = 480, VH = 320, PXS = 2;
 function resize() {
   const w = innerWidth, h = innerHeight;
@@ -10,6 +10,7 @@ function resize() {
 }
 addEventListener('resize', resize); resize();
 function render(dt) {
+  if (ctx.begin) ctx.begin();
   const g = G; if (!g) { ctx.fillStyle = '#101217'; ctx.fillRect(0, 0, VW, VH); return; }
   const tr = g.tr, f = g.focus || g.cars[0], cam = g.cam;
   const fixed = S.cam === 1 && !g.demo;

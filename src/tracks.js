@@ -332,7 +332,7 @@ function paintTrack(tr) {
   }
   tr.tiles = tiles;
 }
-function groundCtx(tr, x, y) { if (!tr.tiles) return null; const t = tr.tiles.get(tkey(Math.floor(x / TS), Math.floor(y / TS))); return t ? t.g : null; }
+function groundCtx(tr, x, y) { if (!tr.tiles) return null; const t = tr.tiles.get(tkey(Math.floor(x / TS), Math.floor(y / TS))); if (!t) return null; t.cv._glv = (t.cv._glv || 0) + 1; t.cv._glLazy = true; return t.g; }
 function gridPos(tr, k) {
   const N = tr.n, d = 30 + k * 26, i = ((-Math.round(d / tr.sp)) % N + N) % N, lat = (k % 2 ? 1 : -1) * tr.tw * .2;
   return { x: tr.x[i] + tr.nx[i] * lat, y: tr.y[i] + tr.ny[i] * lat, ang: tr.a[i], idx: i };

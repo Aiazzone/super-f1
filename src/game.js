@@ -55,6 +55,7 @@ function makeRace(opts) {
   g.focus = g.player || g.cars[0];
   g.cam.x = g.focus.x; g.cam.y = g.focus.y; g.cam.a = g.focus.ang;
   buildMinimap(tr);
+  if (typeof glWarm === 'function') glWarm(tr);
   return g;
 }
 function traceFromGhost(tr, F) {
