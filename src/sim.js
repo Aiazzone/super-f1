@@ -18,10 +18,14 @@ const FUEL_FULL_T = 3, TYRE_T = .9;    // a full tank takes 3 s (linear); tyres 
 // ---- geometry, computed once per circuit (placeProps) ----
 // the pit lane runs beside the start/finish straight, on the side where it fits best
 function pitLane(tr) {
-  const pref = tr.wp[tr.n - 30] >= tr.wn[tr.n - 30] ? 1 : -1, A = pitLaneSide(tr, pref), B = pitLaneSide(tr, -pref);
-  return !B || (A && A.L >= B.L * .8) ? A : B;
+  const pref = tr.wp[tr.n - 30] >= tr.wn[tr.n - 30] ? 1 : -1;
+  const pick = (A, B) => !B || (A && A.L >= B.L * .8) ? A : B;
+  const best = pick(pitLaneSide(tr, pref, 1), pitLaneSide(tr, -pref, 1));
+  if (best && best.L >= 80) return best;
+  // tight street circuits (Monaco): ends on gentle bends are accepted rather than no pits at all
+  return pick(best, pick(pitLaneSide(tr, pref, 0), pitLaneSide(tr, -pref, 0)));
 }
-function pitLaneSide(tr, s) {
+function pitLaneSide(tr, s, strict) {
   const N = tr.n, W = i => wallAt(tr, i, s);
   const P = (i, d) => [tr.x[i] + tr.nx[i] * s * d, tr.y[i] + tr.ny[i] * s * d];
   const ok = i => {
@@ -33,9 +37,17 @@ function pitLaneSide(tr, s) {
   let back = 0, fwd = 0;
   while (back < 130 && ok(-back - 1)) back++;
   while (fwd < 110 && ok(fwd + 1)) fwd++;
+  // the lane must leave and join the track where it is straight (radius over 250 px), never in
+  // a corner: there a car coming out could not get back onto the track cleanly
+  // (and stays straight beyond: ~100 px before the way in, ~200 px after the way out, so a car
+  // coming out is not thrown into a braking zone)
+  const kMax = strict ? .004 : .008;
+  const curvy = (i, d) => { const ahead = !strict ? 3 : d > 0 ? 26 : 12; for (let k = 0; k <= ahead; k++) if (Math.abs(tr.ks[(((i + d * k) % N) + N) % N]) > kMax) return true; return false; };
+  while (back > 20 && curvy(-back + 2, -1)) back--;
+  while (fwd > 20 && curvy(fwd - 2, 1)) fwd--;
   const L = back + fwd - 4;
   if (L < 50) return null;
-  const i0 = ((-back + 2) % N + N) % N, TE = Math.round(Math.min(36, L * .3)), TX = Math.round(Math.min(30, L * .25));
+  const i0 = ((-back + 2) % N + N) % N, TE = Math.round(Math.min(54, L * .32)), TX = Math.round(Math.min(48, L * .3));   // long, gentle ways in and out
   const mid = L - TE - TX, slots = [];
   for (let k = 0; k < TEAMS.length; k++) slots.push(TE + 3 + (k + .5) * (mid - 6) / TEAMS.length);
   return { s, i0, L, TE, TX, slots, gap: (slots[1] - slots[0]) * tr.sp };
@@ -180,10 +192,13 @@ function pitApproach(c, tr, res) {
   const ahead = (c.idx + 30) % tr.n, q = pitQ(tr, ahead), qn = pitQ(tr, c.idx);
   if (q < 0 && qn < 0) return res;
   const j = (c.idx + 6) % tr.n, qj = pitQ(tr, j);
-  const off = p.s * (qj >= 0 && qj < p.TE ? wallAt(tr, j, p.s) + 6 + qj / p.TE * (FAST - 6) : tr.tw / 2 - 6);
+  // along the way in: follow the lane as it opens (towards the fast lane, kept inside the outer edge)
+  let off = tr.tw / 2 - 6;
+  if (qj >= 0 && qj < p.TE) { const W = wallAt(tr, j, p.s), u = pitTaper(p, qj); off = Math.max(tr.tw / 2 - 6, Math.min(W + LANE * u - 9, W + FAST + 4)); }
+  off *= p.s;
   const tx = tr.x[j] + tr.nx[j] * off, ty = tr.y[j] + tr.ny[j] * off;
   res.steer = clamp(angDiff(Math.atan2(ty - c.y, tx - c.x), c.ang) * 3.1, -1, 1);
-  const vf = c.vx * Math.cos(c.ang) + c.vy * Math.sin(c.ang), vt = qj >= 0 ? PIT_V + 25 : 160;
+  const vf = c.vx * Math.cos(c.ang) + c.vy * Math.sin(c.ang), vt = qj >= 0 ? PIT_V + 15 : 150;
   if (vf > vt) { res.thr = 0; res.brk = clamp((vf - vt) / 40, .3, 1); } else if (res.thr === 0 && !res.brk) res.thr = 1;
   return res;
 }

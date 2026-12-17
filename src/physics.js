@@ -46,6 +46,7 @@ function physics(c, inp, dt, tr) {
   else if (al < half + 8 && (side > 0 ? tr.kp[i] : tr.kn[i])) c.surf = 1;
   else if ((side > 0 ? tr.gp[i] : tr.gn[i]) && al > half + 12 && al < wallAt(tr, i, side) - 3) c.surf = 3;
   else c.surf = 2;
+  if (tr.pit && side === tr.pit.s && c.surf) { const q = pitQ(tr, i); if (q >= 0 && al < wallAt(tr, i, side) + LANE * pitTaper(tr.pit, q)) c.surf = 0; }   // pit entry, lane and exit: all tarmac
   let lim = wallAt(tr, i, side) - 7, inner = -Infinity;
   if (G && G.pits && tr.pit && side === tr.pit.s) { const L = pitLimits(c, tr, i, al); if (L) { inner = L[0]; lim = L[1]; } } else c.inPit = false;
   if (c.inPit) c.surf = 0;

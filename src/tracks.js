@@ -290,8 +290,21 @@ function paintTrack(tr) {
       g.fillStyle = 'rgba(0,0,0,.18)';
       for (const i of idx) { const q = pitQ(tr, i); if (q < 0 || q >= p.L) continue; const j = (i + 1) % N, Wi = wallAt(tr, i, s), Wj = wallAt(tr, j, s); band(i, s * (Wi + FAST - 6), s * (Wi + FAST + 6), s * (Wj + FAST - 6), s * (Wj + FAST + 6), 'rgba(0,0,0,.16)'); }
       for (const i of idx) { const q = pitQ(tr, i); if (q < p.TE || q > p.L - p.TX || (i >> 1) % 2) continue; const j = (i + 1) % N, d = wallAt(tr, i, s) + (FAST + BOXL) / 2 + 2, dj = wallAt(tr, j, s) + (FAST + BOXL) / 2 + 2; band(i, s * d, s * (d + 2), s * dj, s * (dj + 2), '#e8e8e0'); }
-      for (const i of idx) { const q = pitQ(tr, i); if (q < 0 || q >= p.TE + 2) continue; const w0 = wallAt(tr, i, s), u = pitTaper(p, q), u2 = pitTaper(p, q + 1); band(i, s * (half - 1 + u * (w0 - half + 8)), s * (half + 1 + u * (w0 - half + 8)), s * (half - 1 + u2 * (w0 - half + 8)), s * (half + 1 + u2 * (w0 - half + 8)), '#f5f5f0'); }
-      for (const i of idx) { const q = pitQ(tr, i); if (q < p.L - p.TX - 2 || q >= p.L) continue; const w0 = wallAt(tr, i, s), u = pitTaper(p, q), u2 = pitTaper(p, q + 1); band(i, s * (half - 1 + u * (w0 - half + 8)), s * (half + 1 + u * (w0 - half + 8)), s * (half - 1 + u2 * (w0 - half + 8)), s * (half + 1 + u2 * (w0 - half + 8)), '#f5f5f0'); }
+      // ways in and out: the white line that splits off the track edge, and between it and the
+      // track the "gore" painted with white stripes, so the lane is easy to see from far away
+      const tap = q => q >= 0 && (q < p.TE + 2 || (q > p.L - p.TX - 2 && q < p.L));
+      const lineAt = (i, q) => half + pitTaper(p, q) * (wallAt(tr, i, s) - half + 8);
+      for (const i of idx) { const q = pitQ(tr, i); if (!tap(q)) continue; const j = (i + 1) % N, a = lineAt(i, q), b = lineAt(j, q + 1);
+        if (b - half > 4 && (i >> 1) % 2 === 0) band(i, s * (half + 1), s * (a - 2), s * (half + 1), s * (b - 2), 'rgba(245,245,240,.82)');   // stripes
+        band(i, s * (a - 1.5), s * (a + 1.5), s * (b - 1.5), s * (b + 1.5), '#f5f5f0'); }                                                     // the line
+      // arrows on the lane at the start of the way in and of the way out
+      for (const q of [Math.round(p.TE * .65), Math.round(p.L - p.TX * .35)]) {
+        const i = (p.i0 + q) % N; if (idx.indexOf(i) < 0) continue;
+        const a = lineAt(i, q), o = (a + wallAt(tr, i, s) + LANE * pitTaper(p, q)) / 2, x = tr.x[i] + tr.nx[i] * s * o, y = tr.y[i] + tr.ny[i] * s * o;
+        g.save(); g.translate(x, y); g.rotate(tr.a[i]); g.fillStyle = '#f5f5f0';
+        for (const dx of [-10, 4]) { g.beginPath(); g.moveTo(dx + 9, 0); g.lineTo(dx, -6); g.lineTo(dx, -3); g.lineTo(dx + 5, 0); g.lineTo(dx, 3); g.lineTo(dx, 6); g.closePath(); g.fill(); }
+        g.restore();
+      }
       p.slots.forEach((sq, k) => { const i = (p.i0 + Math.round(sq)) % N; if (idx.indexOf(i) < 0) return; const d = wallAt(tr, i, s) + BOXL, x = tr.x[i] + tr.nx[i] * s * d, y = tr.y[i] + tr.ny[i] * s * d;
         g.save(); g.translate(x, y); g.rotate(tr.a[i]); g.strokeStyle = css(TEAMS[k].a === 0x1b1b20 ? TEAMS[k].b : TEAMS[k].a); g.lineWidth = 2; g.strokeRect(-13, -8, 26, 16); g.fillStyle = 'rgba(255,255,255,.5)'; g.fillRect(9, -6, 2, 12); g.restore(); });
     }
@@ -460,9 +473,9 @@ function placeProps(tr) {
     }
   }
   // ---- sponsor logos painted on the run-off, readable from the car ----
-  const decals = [];
+  const decals = [], onPit = (i, side) => pit && side === pit.s && (((i - pit.i0) % N + N) % N <= pit.L + 30 || ((pit.i0 - i) % N + N) % N < 30);
   for (let i = 30; i < N - 10; i += 26) for (const side of [1, -1]) {
-    const run = wallAt(tr, i, side) - half; if (run < 40 || rnd() < .35) continue;
+    const run = wallAt(tr, i, side) - half; if (run < 40 || rnd() < .35 || onPit(i, side)) continue;
     let ok = true; for (let j = -6; j <= 6 && ok; j++) if (Math.abs(tr.ks[(i + j) % N]) > .0025) ok = false;
     if (!ok) continue;
     const w = Math.min(70, run - 16), off = half + 10 + w / 2, br = BRANDS[Math.floor(rnd() * BRANDS.length)];
@@ -472,7 +485,7 @@ function placeProps(tr) {
   if (tr.def.country) {
     const cands = [];
     for (let i = 43; i < N - 20; i += 26) for (const side of [1, -1]) {
-      const run = wallAt(tr, i, side) - half; if (run < 46) continue;
+      const run = wallAt(tr, i, side) - half; if (run < 46 || onPit(i, side)) continue;
       let ok = true; for (let j = -8; j <= 8 && ok; j++) if (Math.abs(tr.ks[(i + j) % N]) > .0025) ok = false;
       if (ok) cands.push({ i, side, run });
     }

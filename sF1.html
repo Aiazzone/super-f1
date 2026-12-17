@@ -2983,8 +2983,21 @@ function paintTrack(tr) {
       g.fillStyle = 'rgba(0,0,0,.18)';
       for (const i of idx) { const q = pitQ(tr, i); if (q < 0 || q >= p.L) continue; const j = (i + 1) % N, Wi = wallAt(tr, i, s), Wj = wallAt(tr, j, s); band(i, s * (Wi + FAST - 6), s * (Wi + FAST + 6), s * (Wj + FAST - 6), s * (Wj + FAST + 6), 'rgba(0,0,0,.16)'); }
       for (const i of idx) { const q = pitQ(tr, i); if (q < p.TE || q > p.L - p.TX || (i >> 1) % 2) continue; const j = (i + 1) % N, d = wallAt(tr, i, s) + (FAST + BOXL) / 2 + 2, dj = wallAt(tr, j, s) + (FAST + BOXL) / 2 + 2; band(i, s * d, s * (d + 2), s * dj, s * (dj + 2), '#e8e8e0'); }
-      for (const i of idx) { const q = pitQ(tr, i); if (q < 0 || q >= p.TE + 2) continue; const w0 = wallAt(tr, i, s), u = pitTaper(p, q), u2 = pitTaper(p, q + 1); band(i, s * (half - 1 + u * (w0 - half + 8)), s * (half + 1 + u * (w0 - half + 8)), s * (half - 1 + u2 * (w0 - half + 8)), s * (half + 1 + u2 * (w0 - half + 8)), '#f5f5f0'); }
-      for (const i of idx) { const q = pitQ(tr, i); if (q < p.L - p.TX - 2 || q >= p.L) continue; const w0 = wallAt(tr, i, s), u = pitTaper(p, q), u2 = pitTaper(p, q + 1); band(i, s * (half - 1 + u * (w0 - half + 8)), s * (half + 1 + u * (w0 - half + 8)), s * (half - 1 + u2 * (w0 - half + 8)), s * (half + 1 + u2 * (w0 - half + 8)), '#f5f5f0'); }
+      // ways in and out: the white line that splits off the track edge, and between it and the
+      // track the "gore" painted with white stripes, so the lane is easy to see from far away
+      const tap = q => q >= 0 && (q < p.TE + 2 || (q > p.L - p.TX - 2 && q < p.L));
+      const lineAt = (i, q) => half + pitTaper(p, q) * (wallAt(tr, i, s) - half + 8);
+      for (const i of idx) { const q = pitQ(tr, i); if (!tap(q)) continue; const j = (i + 1) % N, a = lineAt(i, q), b = lineAt(j, q + 1);
+        if (b - half > 4 && (i >> 1) % 2 === 0) band(i, s * (half + 1), s * (a - 2), s * (half + 1), s * (b - 2), 'rgba(245,245,240,.82)');   // stripes
+        band(i, s * (a - 1.5), s * (a + 1.5), s * (b - 1.5), s * (b + 1.5), '#f5f5f0'); }                                                     // the line
+      // arrows on the lane at the start of the way in and of the way out
+      for (const q of [Math.round(p.TE * .65), Math.round(p.L - p.TX * .35)]) {
+        const i = (p.i0 + q) % N; if (idx.indexOf(i) < 0) continue;
+        const a = lineAt(i, q), o = (a + wallAt(tr, i, s) + LANE * pitTaper(p, q)) / 2, x = tr.x[i] + tr.nx[i] * s * o, y = tr.y[i] + tr.ny[i] * s * o;
+        g.save(); g.translate(x, y); g.rotate(tr.a[i]); g.fillStyle = '#f5f5f0';
+        for (const dx of [-10, 4]) { g.beginPath(); g.moveTo(dx + 9, 0); g.lineTo(dx, -6); g.lineTo(dx, -3); g.lineTo(dx + 5, 0); g.lineTo(dx, 3); g.lineTo(dx, 6); g.closePath(); g.fill(); }
+        g.restore();
+      }
       p.slots.forEach((sq, k) => { const i = (p.i0 + Math.round(sq)) % N; if (idx.indexOf(i) < 0) return; const d = wallAt(tr, i, s) + BOXL, x = tr.x[i] + tr.nx[i] * s * d, y = tr.y[i] + tr.ny[i] * s * d;
         g.save(); g.translate(x, y); g.rotate(tr.a[i]); g.strokeStyle = css(TEAMS[k].a === 0x1b1b20 ? TEAMS[k].b : TEAMS[k].a); g.lineWidth = 2; g.strokeRect(-13, -8, 26, 16); g.fillStyle = 'rgba(255,255,255,.5)'; g.fillRect(9, -6, 2, 12); g.restore(); });
     }
@@ -3153,9 +3166,9 @@ function placeProps(tr) {
     }
   }
   // ---- sponsor logos painted on the run-off, readable from the car ----
-  const decals = [];
+  const decals = [], onPit = (i, side) => pit && side === pit.s && (((i - pit.i0) % N + N) % N <= pit.L + 30 || ((pit.i0 - i) % N + N) % N < 30);
   for (let i = 30; i < N - 10; i += 26) for (const side of [1, -1]) {
-    const run = wallAt(tr, i, side) - half; if (run < 40 || rnd() < .35) continue;
+    const run = wallAt(tr, i, side) - half; if (run < 40 || rnd() < .35 || onPit(i, side)) continue;
     let ok = true; for (let j = -6; j <= 6 && ok; j++) if (Math.abs(tr.ks[(i + j) % N]) > .0025) ok = false;
     if (!ok) continue;
     const w = Math.min(70, run - 16), off = half + 10 + w / 2, br = BRANDS[Math.floor(rnd() * BRANDS.length)];
@@ -3165,7 +3178,7 @@ function placeProps(tr) {
   if (tr.def.country) {
     const cands = [];
     for (let i = 43; i < N - 20; i += 26) for (const side of [1, -1]) {
-      const run = wallAt(tr, i, side) - half; if (run < 46) continue;
+      const run = wallAt(tr, i, side) - half; if (run < 46 || onPit(i, side)) continue;
       let ok = true; for (let j = -8; j <= 8 && ok; j++) if (Math.abs(tr.ks[(i + j) % N]) > .0025) ok = false;
       if (ok) cands.push({ i, side, run });
     }
@@ -3827,6 +3840,7 @@ function physics(c, inp, dt, tr) {
   else if (al < half + 8 && (side > 0 ? tr.kp[i] : tr.kn[i])) c.surf = 1;
   else if ((side > 0 ? tr.gp[i] : tr.gn[i]) && al > half + 12 && al < wallAt(tr, i, side) - 3) c.surf = 3;
   else c.surf = 2;
+  if (tr.pit && side === tr.pit.s && c.surf) { const q = pitQ(tr, i); if (q >= 0 && al < wallAt(tr, i, side) + LANE * pitTaper(tr.pit, q)) c.surf = 0; }   // pit entry, lane and exit: all tarmac
   let lim = wallAt(tr, i, side) - 7, inner = -Infinity;
   if (G && G.pits && tr.pit && side === tr.pit.s) { const L = pitLimits(c, tr, i, al); if (L) { inner = L[0]; lim = L[1]; } } else c.inPit = false;
   if (c.inPit) c.surf = 0;
@@ -3955,10 +3969,14 @@ const FUEL_FULL_T = 3, TYRE_T = .9;    // a full tank takes 3 s (linear); tyres 
 // ---- geometry, computed once per circuit (placeProps) ----
 // the pit lane runs beside the start/finish straight, on the side where it fits best
 function pitLane(tr) {
-  const pref = tr.wp[tr.n - 30] >= tr.wn[tr.n - 30] ? 1 : -1, A = pitLaneSide(tr, pref), B = pitLaneSide(tr, -pref);
-  return !B || (A && A.L >= B.L * .8) ? A : B;
+  const pref = tr.wp[tr.n - 30] >= tr.wn[tr.n - 30] ? 1 : -1;
+  const pick = (A, B) => !B || (A && A.L >= B.L * .8) ? A : B;
+  const best = pick(pitLaneSide(tr, pref, 1), pitLaneSide(tr, -pref, 1));
+  if (best && best.L >= 80) return best;
+  // tight street circuits (Monaco): ends on gentle bends are accepted rather than no pits at all
+  return pick(best, pick(pitLaneSide(tr, pref, 0), pitLaneSide(tr, -pref, 0)));
 }
-function pitLaneSide(tr, s) {
+function pitLaneSide(tr, s, strict) {
   const N = tr.n, W = i => wallAt(tr, i, s);
   const P = (i, d) => [tr.x[i] + tr.nx[i] * s * d, tr.y[i] + tr.ny[i] * s * d];
   const ok = i => {
@@ -3970,9 +3988,17 @@ function pitLaneSide(tr, s) {
   let back = 0, fwd = 0;
   while (back < 130 && ok(-back - 1)) back++;
   while (fwd < 110 && ok(fwd + 1)) fwd++;
+  // the lane must leave and join the track where it is straight (radius over 250 px), never in
+  // a corner: there a car coming out could not get back onto the track cleanly
+  // (and stays straight beyond: ~100 px before the way in, ~200 px after the way out, so a car
+  // coming out is not thrown into a braking zone)
+  const kMax = strict ? .004 : .008;
+  const curvy = (i, d) => { const ahead = !strict ? 3 : d > 0 ? 26 : 12; for (let k = 0; k <= ahead; k++) if (Math.abs(tr.ks[(((i + d * k) % N) + N) % N]) > kMax) return true; return false; };
+  while (back > 20 && curvy(-back + 2, -1)) back--;
+  while (fwd > 20 && curvy(fwd - 2, 1)) fwd--;
   const L = back + fwd - 4;
   if (L < 50) return null;
-  const i0 = ((-back + 2) % N + N) % N, TE = Math.round(Math.min(36, L * .3)), TX = Math.round(Math.min(30, L * .25));
+  const i0 = ((-back + 2) % N + N) % N, TE = Math.round(Math.min(54, L * .32)), TX = Math.round(Math.min(48, L * .3));   // long, gentle ways in and out
   const mid = L - TE - TX, slots = [];
   for (let k = 0; k < TEAMS.length; k++) slots.push(TE + 3 + (k + .5) * (mid - 6) / TEAMS.length);
   return { s, i0, L, TE, TX, slots, gap: (slots[1] - slots[0]) * tr.sp };
@@ -4117,10 +4143,13 @@ function pitApproach(c, tr, res) {
   const ahead = (c.idx + 30) % tr.n, q = pitQ(tr, ahead), qn = pitQ(tr, c.idx);
   if (q < 0 && qn < 0) return res;
   const j = (c.idx + 6) % tr.n, qj = pitQ(tr, j);
-  const off = p.s * (qj >= 0 && qj < p.TE ? wallAt(tr, j, p.s) + 6 + qj / p.TE * (FAST - 6) : tr.tw / 2 - 6);
+  // along the way in: follow the lane as it opens (towards the fast lane, kept inside the outer edge)
+  let off = tr.tw / 2 - 6;
+  if (qj >= 0 && qj < p.TE) { const W = wallAt(tr, j, p.s), u = pitTaper(p, qj); off = Math.max(tr.tw / 2 - 6, Math.min(W + LANE * u - 9, W + FAST + 4)); }
+  off *= p.s;
   const tx = tr.x[j] + tr.nx[j] * off, ty = tr.y[j] + tr.ny[j] * off;
   res.steer = clamp(angDiff(Math.atan2(ty - c.y, tx - c.x), c.ang) * 3.1, -1, 1);
-  const vf = c.vx * Math.cos(c.ang) + c.vy * Math.sin(c.ang), vt = qj >= 0 ? PIT_V + 25 : 160;
+  const vf = c.vx * Math.cos(c.ang) + c.vy * Math.sin(c.ang), vt = qj >= 0 ? PIT_V + 15 : 150;
   if (vf > vt) { res.thr = 0; res.brk = clamp((vf - vt) / 40, .3, 1); } else if (res.thr === 0 && !res.brk) res.thr = 1;
   return res;
 }
