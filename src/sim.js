@@ -90,7 +90,9 @@ function simUpdate(c, dt, tr) {
     if (c.player) toast(loc('sim.pitToast', { v: Math.round(PIT_V * (S.units ? .621 : 1)) + (S.units ? ' mph' : ' km/h') }));
     else pitNews(c);
   }
-  if (c.pit && c.pit.phase === 'out' && !c.inPit) { c.pit = null; c.pitDone = c.lap; }
+  // the pit stop ends when the car is back on the track (not as soon as it leaves the lane proper),
+  // so the auto-drive takes it all along the way out; then the AI eases back onto its line
+  if (c.pit && c.pit.phase === 'out' && !c.inPit && (pitQ(tr, c.idx) < 0 || Math.abs(c.lat) < tr.tw / 2 + 4)) { c.pit = null; c.pitDone = c.lap; c.rejoin = G.t + 2; }
   // AI strategy: decided once per lap, shortly before the pit entry
   if (G.sim && !c.player && !c.remote && !c.pit && !c.wantPit && c.pitDone !== c.lap && c.lap >= 1 && !c.fin && c.decided !== c.lap) {
     const q = pitQ(tr, (c.idx + 60) % tr.n);
@@ -177,9 +179,15 @@ function pitInput(c, tr, dt, pin) {
       return res;
     }
   }
-  if (q >= 0 && q > p.L - p.TX) { lane = -30; if (P.phase === 'out') vt = 9999; }   // merge back onto the track
-  if (q < 0 && P.phase === 'out') { lane = -30; vt = 9999; }
-  const j = (c.idx + 3 + Math.round(sp * .12 / tr.sp)) % N, W = wallAt(tr, j, p.s), off = p.s * (W + lane);
+  if (q >= 0 && q > p.L - p.TX && P.phase !== 'out') lane = -30;
+  let j = (c.idx + 3 + Math.round(sp * .12 / tr.sp)) % N, W = wallAt(tr, j, p.s), off = p.s * (W + lane);
+  if (P.phase === 'out' && (q < 0 || q > p.L - p.TX - 8)) {
+    // merge back onto the track along the way out, looking further ahead, so the car follows the
+    // curve of the lane and joins at a shallow angle instead of turning in sharply
+    vt = 9999; j = (c.idx + 7 + Math.round(sp * .2 / tr.sp)) % N; W = wallAt(tr, j, p.s);
+    const qj = pitQ(tr, j), u = qj < 0 ? 0 : pitTaper(p, qj), edge = tr.tw / 2 - 10;
+    off = p.s * (edge + u * (W + FAST - edge));
+  }
   const tx = tr.x[j] + tr.nx[j] * off, ty = tr.y[j] + tr.ny[j] * off;
   res.steer = clamp(angDiff(Math.atan2(ty - c.y, tx - c.x), c.ang) * 3, -1, 1);
   const vf = c.vx * Math.cos(c.ang) + c.vy * Math.sin(c.ang);

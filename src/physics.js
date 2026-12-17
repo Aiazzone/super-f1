@@ -87,7 +87,7 @@ function collide(cars) {
     }
   }
 }
-const AI_ROOM = 26;   // lateral distance (px, centre to centre) the AI leaves to a human driver
+const AI_ROOM = 22;   // lateral distance (px, centre to centre) the AI leaves to a human driver
 function aiInput(c, tr) {
   const N = tr.n, sp = Math.hypot(c.vx, c.vy), ca = Math.cos(c.ang), sa = Math.sin(c.ang);
   let want = 0, block = Infinity;
@@ -96,7 +96,7 @@ function aiInput(c, tr) {
     const dx = o.x - c.x, dy = o.y - c.y, fwd = dx * ca + dy * sa;
     if (fwd > 6 && fwd < 85) { const side = -dx * sa + dy * ca;
       if ((o.player || o.remote) && Math.abs(o.lat - c.lat) < 30) {   // a human ahead: go round on the side with more room, clearly
-        const up = tr.tw / 2 - o.lat > tr.tw / 2 + o.lat; want = clamp((up ? o.lat + AI_ROOM + 6 : o.lat - AI_ROOM - 6) - tr.line[c.idx], -48, 48); continue;
+        const up = tr.tw / 2 - o.lat > tr.tw / 2 + o.lat; want = clamp((up ? o.lat + AI_ROOM + 2 : o.lat - AI_ROOM - 2) - tr.line[c.idx], -48, 48); continue;
       }
       if (Math.abs(side) < 17) { want = side > 0 ? -22 : 22; const ov = o.vx * ca + o.vy * sa; if (fwd < 40) block = Math.min(block, ov); } }
   }
@@ -114,7 +114,9 @@ function aiInput(c, tr) {
   const la = 2 + Math.round((16 + sp * .2) / tr.sp), j = (c.idx + la) % N;
   let off = tr.line[j] + c.avoid, humanCap = Infinity;
   // Human drivers (the player, the other players in LAN) are given room: alongside, the AI keeps
-  // a car's width away and never closes the door; close behind one, it lifts instead of hitting.
+  // a car's width away and never closes the door; close behind one, it closes up and goes for the
+  // pass on the side with more room, but lifts rather than ramming. A compromise: racing, not
+  // bumping.
   for (const o of G.cars) {
     if (o === c || !(o.player || o.remote) || o.out || o.inPit) continue;
     const dx = o.x - c.x, dy = o.y - c.y, fwd = dx * ca + dy * sa, dl = o.lat - c.lat;
@@ -123,9 +125,10 @@ function aiInput(c, tr) {
     if (fwd > -26 && fwd < 26) {   // side by side
       const s = dl >= 0 ? 1 : -1, lim = o.lat - s * AI_ROOM;
       off = s > 0 ? Math.min(off, lim) : Math.max(off, lim);
-      if (Math.abs(lim) > tr.tw / 2 - 8 && fwd > 0) humanCap = Math.min(humanCap, ov - 12);   // no room beside: drop back
-    } else if (fwd >= 26 && Math.abs(dl) < 20) humanCap = Math.min(humanCap, ov - 4 + (fwd - 26) * 1.5);   // right behind
+      if (Math.abs(lim) > tr.tw / 2 + 2 && fwd > 14) humanCap = Math.min(humanCap, ov - 8);   // clearly behind and no room beside: wait
+    } else if (fwd >= 26 && Math.abs(dl) < 16) humanCap = Math.min(humanCap, ov + 6 + (fwd - 26) * 2);   // right behind: close up, but do not ram
   }
+  if (c.rejoin > G.t) off = c.lat + clamp(off - c.lat, -9, 9);   // just out of the pits: back to the racing line gently
   off = clamp(off, -tr.tw / 2 + 8, tr.tw / 2 - 8);
   const tx = tr.x[j] + tr.nx[j] * off, ty = tr.y[j] + tr.ny[j] * off;
   const err = angDiff(Math.atan2(ty - c.y, tx - c.x), c.ang);
