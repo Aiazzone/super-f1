@@ -74,6 +74,6 @@ function render(dt) {
   ambDraw(dt, g, f, proj);
   skyDraw(proj);
   rainDraw(dt, g, f);
-  drsDraw(dt, f, proj);
+  drsDraw(dt, f, proj); towDraw(dt, f, proj);
   hitDraw(dt);
 }

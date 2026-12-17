@@ -71,36 +71,68 @@ function collide(cars) {
     const A = cars[a], B = cars[b];
     if ((A.inPit || A.pit) && (B.inPit || B.pit)) continue;   // no contact inside the pit lane: nobody gets stuck behind a stopped car
     if (Math.abs(A.x - B.x) > 40 || Math.abs(A.y - B.y) > 40) continue;
+    // share of the push each car takes: between a human and an AI car, the AI takes most of it
+    const hA = !!(A.player || A.remote), hB = !!(B.player || B.remote), wA = hA === hB ? 1 : hA ? .25 : 1.75, wB = 2 - wA;
     for (const oa of [-9, 9]) for (const ob of [-9, 9]) {
       const ax = A.x + Math.cos(A.ang) * oa, ay = A.y + Math.sin(A.ang) * oa, bx = B.x + Math.cos(B.ang) * ob, by = B.y + Math.sin(B.ang) * ob;
       const dx = bx - ax, dy = by - ay, d = Math.hypot(dx, dy);
       if (d < 2 * R && d > .01) {
         const nx = dx / d, ny = dy / d, pen = (2 * R - d) / 2;
-        A.x -= nx * pen; A.y -= ny * pen; B.x += nx * pen; B.y += ny * pen;
+        A.x -= nx * pen * wA; A.y -= ny * pen * wA; B.x += nx * pen * wB; B.y += ny * pen * wB;
         const rv = (B.vx - A.vx) * nx + (B.vy - A.vy) * ny;
-        if (rv < 0) { const j = -rv * .6; A.vx -= nx * j; A.vy -= ny * j; B.vx += nx * j; B.vy += ny * j; if ((A.player || B.player) && -rv > 30) { thud(-rv * .7); G.shake = Math.min(4, -rv / 50); hitFx(-rv / 260); haptic(clamp(-rv * .5, 25, 110), clamp(-rv / 200, .3, .9), 0, true); }
+        if (rv < 0) { const j = -rv * .6; A.vx -= nx * j * wA; A.vy -= ny * j * wA; B.vx += nx * j * wB; B.vy += ny * j * wB; if ((A.player || B.player) && -rv > 30) { thud(-rv * .7); G.shake = Math.min(4, -rv / 50); hitFx(-rv / 260); haptic(clamp(-rv * .5, 25, 110), clamp(-rv / 200, .3, .9), 0, true); }
           if (-rv > 30) { dmgHit(A, (-rv - 30) * .08); dmgHit(B, (-rv - 30) * .08); } }
       }
     }
   }
 }
+const AI_ROOM = 26;   // lateral distance (px, centre to centre) the AI leaves to a human driver
 function aiInput(c, tr) {
   const N = tr.n, sp = Math.hypot(c.vx, c.vy), ca = Math.cos(c.ang), sa = Math.sin(c.ang);
   let want = 0, block = Infinity;
   for (const o of G.cars) {
     if (o === c) continue;
     const dx = o.x - c.x, dy = o.y - c.y, fwd = dx * ca + dy * sa;
-    if (fwd > 6 && fwd < 85) { const side = -dx * sa + dy * ca; if (Math.abs(side) < 17) { want = side > 0 ? -22 : 22; const ov = o.vx * ca + o.vy * sa; if (fwd < 40) block = Math.min(block, ov); } }
+    if (fwd > 6 && fwd < 85) { const side = -dx * sa + dy * ca;
+      if ((o.player || o.remote) && Math.abs(o.lat - c.lat) < 30) {   // a human ahead: go round on the side with more room, clearly
+        const up = tr.tw / 2 - o.lat > tr.tw / 2 + o.lat; want = clamp((up ? o.lat + AI_ROOM + 6 : o.lat - AI_ROOM - 6) - tr.line[c.idx], -48, 48); continue;
+      }
+      if (Math.abs(side) < 17) { want = side > 0 ? -22 : 22; const ov = o.vx * ca + o.vy * sa; if (fwd < 40) block = Math.min(block, ov); } }
+  }
+  // the tow: on a straight, an AI car with nobody right in front lines up behind the car ahead to
+  // use its wake; once close, the avoiding above pulls it out to the side for the pass
+  if (!want && sp > VTOP * .55) {
+    let straight = true; for (let k = 2; k <= 26 && straight; k += 4) if (tr.prof[(c.idx + k) % N] < VTOP * .95) straight = false;
+    if (straight) {
+      let best = 999, tgt = null;
+      for (const o of G.cars) { if (o === c || o.inPit || o.out) continue; const dx = o.x - c.x, dy = o.y - c.y, f = dx * ca + dy * sa; if (f > 40 && f < 170 && f < best && Math.abs(-dx * sa + dy * ca) < 34) { best = f; tgt = o; } }
+      if (tgt) want = clamp(tgt.lat - tr.line[(c.idx + 4) % N], -30, 30);
+    }
   }
   c.avoid += (want - c.avoid) * .04;
   const la = 2 + Math.round((16 + sp * .2) / tr.sp), j = (c.idx + la) % N;
-  const off = clamp(tr.line[j] + c.avoid, -tr.tw / 2 + 8, tr.tw / 2 - 8);
+  let off = tr.line[j] + c.avoid, humanCap = Infinity;
+  // Human drivers (the player, the other players in LAN) are given room: alongside, the AI keeps
+  // a car's width away and never closes the door; close behind one, it lifts instead of hitting.
+  for (const o of G.cars) {
+    if (o === c || !(o.player || o.remote) || o.out || o.inPit) continue;
+    const dx = o.x - c.x, dy = o.y - c.y, fwd = dx * ca + dy * sa, dl = o.lat - c.lat;
+    if (fwd < -34 || fwd > 80 || Math.abs(dl) > 40) continue;
+    const ov = o.vx * ca + o.vy * sa;
+    if (fwd > -26 && fwd < 26) {   // side by side
+      const s = dl >= 0 ? 1 : -1, lim = o.lat - s * AI_ROOM;
+      off = s > 0 ? Math.min(off, lim) : Math.max(off, lim);
+      if (Math.abs(lim) > tr.tw / 2 - 8 && fwd > 0) humanCap = Math.min(humanCap, ov - 12);   // no room beside: drop back
+    } else if (fwd >= 26 && Math.abs(dl) < 20) humanCap = Math.min(humanCap, ov - 4 + (fwd - 26) * 1.5);   // right behind
+  }
+  off = clamp(off, -tr.tw / 2 + 8, tr.tw / 2 - 8);
   const tx = tr.x[j] + tr.nx[j] * off, ty = tr.y[j] + tr.ny[j] * off;
   const err = angDiff(Math.atan2(ty - c.y, tx - c.x), c.ang);
   let vt = Infinity; for (let k = 1; k <= 3; k++) vt = Math.min(vt, tr.prof[(c.idx + k) % N]);
   vt = vt < VTOP * .98 ? vt * c.skill * (c.aiCorner || 1) * Math.sqrt(c.team.grip * (G.sim ? simGrip(c) : 1) * wetK()) : 9999;
   if (c.surf >= 2) vt = Math.min(vt, 170);
   if (block < vt && block > 30 && Math.abs(c.avoid) < 12) vt = Math.max(block - 4, 40);
+  if (humanCap < vt) vt = Math.max(humanCap, 30);
   const vf = c.vx * ca + c.vy * sa;
   const res = { thr: vf < vt - 3 ? 1 : 0, brk: vf > vt + 6 ? clamp((vf - vt) / 25, .35, 1) : 0, steer: clamp(err * 3.1, -1, 1), analog: true };
   return G.pits && c.wantPit && !c.pit ? pitApproach(c, tr, res) : res;

@@ -126,7 +126,8 @@ function step(dt) {
   for (const c of g.cars) {
     // slipstream
     c.slip = 0;
-    if (g.cars.length > 1) { const ca = Math.cos(c.ang), sa = Math.sin(c.ang); for (const o of g.cars) { if (o === c) continue; const dx = o.x - c.x, dy = o.y - c.y, f = dx * ca + dy * sa; if (f > 20 && f < 110 && Math.abs(-dx * sa + dy * ca) < 11) { c.slip = 1; break; } } }
+    // graded: full right behind the other car, fading out at 150 px back and at 16 px to the side
+    if (g.cars.length > 1) { const ca = Math.cos(c.ang), sa = Math.sin(c.ang); for (const o of g.cars) { if (o === c || o.inPit) continue; const dx = o.x - c.x, dy = o.y - c.y, f = dx * ca + dy * sa; if (f < 18 || f > 150) continue; const sd = Math.abs(-dx * sa + dy * ca); if (sd > 16) continue; c.slip = Math.max(c.slip, Math.min(1, (150 - f) / 90) * (1 - Math.max(0, sd - 6) / 10)); } }
     if (running) { if (!c.remote) lapLogic(c, tr); if (!c.fin) { const i = c.idx; if (c.lap > g.passLap[i]) { g.passLap[i] = c.lap; g.passT[i] = g.t; } } }
     const sp = Math.hypot(c.vx, c.vy);
     if (c.surf >= 2 && sp > 50 && Math.random() < .5) dust(c, css(g.wet ? 0x6b6a58 : tr.theme.dust));

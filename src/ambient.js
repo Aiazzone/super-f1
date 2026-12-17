@@ -176,12 +176,20 @@ function ambStepBlimp(dt, g, cam, R) {
   const B = AMB.blimp; B.y += B.vy * dt; B.ph += dt * .4;
   if (B.y < -50 * B.sc || B.y > VH + 50 * B.sc) { AMB.blimp = null; AMB.blimpT = 45 + Math.random() * 45; }
 }
+// the tail seen from above: two swept fins going out from the back of the envelope, and the
+// upper fin as a thin ridge along the middle, all in the sponsor's colour with a dark edge
+function blimpFins(ctx, col, edge) {
+  const P = pts => { ctx.beginPath(); ctx.moveTo(pts[0], pts[1]); for (let k = 2; k < pts.length; k += 2) ctx.lineTo(pts[k], pts[k + 1]); ctx.closePath(); ctx.fill(); };
+  ctx.fillStyle = edge; P([-14, -6, -21, -13.5, -27.5, -13.5, -25, -3]); P([-14, 6, -21, 13.5, -27.5, 13.5, -25, 3]);
+  ctx.fillStyle = col; P([-15, -6, -21.5, -12.5, -26.5, -12.5, -24, -3.5]); P([-15, 6, -21.5, 12.5, -26.5, 12.5, -24, 3.5]);
+  ctx.fillStyle = edge; ctx.fillRect(-28, -1.5, 12, 3); ctx.fillStyle = col; ctx.fillRect(-27, -1, 11, 2);
+}
 function ambDrawBlimp(ctx, g, proj) {
   const B = AMB.blimp; if (!B) return;
   const night = g.tr.theme.night, x = Math.round(B.x + Math.sin(B.ph) * 6), y = Math.round(B.y), a = (B.vy > 0 ? Math.PI / 2 : -Math.PI / 2) + Math.sin(B.ph * 1.3) * .06;
-  if (!night) { ctx.save(); ctx.translate(x + 26 * B.sc, y + 40 * B.sc); ctx.rotate(a); ctx.scale(B.sc, B.sc); ctx.globalAlpha = .12; ctx.fillStyle = '#000'; ctx.beginPath(); ctx.ellipse(0, 0, 25, 8, 0, 0, TAU); ctx.fill(); ctx.fillRect(-29, -9, 6, 18); ctx.restore(); }
+  if (!night) { ctx.save(); ctx.translate(x + 26 * B.sc, y + 40 * B.sc); ctx.rotate(a); ctx.scale(B.sc, B.sc); ctx.globalAlpha = .12; ctx.fillStyle = '#000'; ctx.beginPath(); ctx.ellipse(0, 0, 25, 8, 0, 0, TAU); ctx.fill(); blimpFins(ctx, '#000', '#000'); ctx.restore(); }
   ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.scale(B.sc, B.sc);
-  ctx.fillStyle = css(B.fin); ctx.fillRect(-29, -10, 7, 3); ctx.fillRect(-29, 7, 7, 3); ctx.fillRect(-30, -2, 8, 4);   // tail fins
+  blimpFins(ctx, css(B.fin), '#3a3d46');   // tail fins, under the back of the envelope
   ctx.fillStyle = '#b9bcc6'; ctx.beginPath(); ctx.ellipse(0, 0, 25, 8, 0, 0, TAU); ctx.fill();
   ctx.fillStyle = '#eef0f4'; ctx.beginPath(); ctx.ellipse(1, -2, 22, 5, 0, 0, TAU); ctx.fill();
   ctx.fillStyle = 'rgba(255,255,255,.6)'; ctx.fillRect(-12, -5, 22, 1);                 // shine
@@ -257,7 +265,7 @@ function ambStepStands(dt, g) {
         AMB.conf.push({ x: pt[0], y: pt[1], z: 6 + Math.random() * top, vx: (Math.random() - .5) * 20, vy: (Math.random() - .5) * 20, vz: 25 + Math.random() * 35, t: 0, life: 3 + Math.random() * 1.5, col: CONF_COL[k % CONF_COL.length], ph: Math.random() * TAU }); }
       const cols = [lead.team.a, lead.team.b, 0xe8202a];
       for (let k = 0; k < 4; k++) { const pt = standPt(s, (k / 3 - .5) * L * .8, -D / 2 + 3);
-        AMB.smoke.push({ x: pt[0], y: pt[1], z: 4, t: 0, life: 4 + Math.random() * 1.5, col: css(cols[k % 3] === 0x1b1b20 ? 0xe8202a : cols[k % 3]), em: 2.5 }); }
+        AMB.smoke.push({ x: pt[0], y: pt[1], z: 4, t: 0, life: 0, col: cols[k % 3] === 0x1b1b20 ? 0xe8202a : cols[k % 3], em: 3 }); }
     }
   }
   const wx = Math.cos(AMB.wind) * 8, wy = Math.sin(AMB.wind) * 8;
@@ -265,10 +273,31 @@ function ambStepStands(dt, g) {
   AMB.conf = AMB.conf.filter(q => q.t < q.life);
   const puffs = [];
   for (const q of AMB.smoke) {
-    q.t += dt; q.x += wx * dt * 1.5; q.y += wy * dt * 1.5; q.z += 9 * dt;
-    if (q.em > 0) { q.em -= dt; if (Math.random() < dt * 8) puffs.push({ x: q.x, y: q.y, z: 4, t: 0, life: 3 + Math.random(), col: q.col, em: 0 }); }
+    q.t += dt;
+    if (q.em > 0) {   // a flare: puffs one after the other, so the smoke rises in a column
+      q.em -= dt; q.acc = (q.acc || 0) + dt * 14;
+      while (q.acc >= 1) { q.acc--; puffs.push({ x: q.x + (Math.random() - .5) * 3, y: q.y + (Math.random() - .5) * 3, z: 5, t: 0, life: 2.6 + Math.random() * 1.2, col: q.col, em: 0,
+        vz: 16 + Math.random() * 8, sx: (Math.random() - .5) * 5, sy: (Math.random() - .5) * 5, r0: 2.5 + Math.random() * 1.5 }); }
+    } else {   // a puff: rises, slows down, grows and drifts with the wind
+      const up = Math.max(0, 1 - q.t / q.life);
+      q.z += q.vz * up * dt; q.x += (wx * 1.6 * (1 - up) + q.sx) * dt; q.y += (wy * 1.6 * (1 - up) + q.sy) * dt;
+    }
   }
   AMB.smoke = AMB.smoke.concat(puffs).filter(q => q.t < q.life || q.em > 0);
+}
+// one puff of smoke in pixel art: a darker rim at the bottom right, the colour, a light top left
+const _puffs = new Map();
+function smokePuff(col, r) {
+  const key = col * 16 + r; let c = _puffs.get(key); if (c) return c;
+  const n = r * 2 + 3; c = makeCanvas(n, n); const g = c.getContext('2d');
+  const mix = (f, t) => { const R = (col >> 16) & 255, G2 = (col >> 8) & 255, B = col & 255, T = t ? 255 : 0; return 'rgb(' + Math.round(R + (T - R) * f) + ',' + Math.round(G2 + (T - G2) * f) + ',' + Math.round(B + (T - B) * f) + ')'; };
+  const disc = (cx, cy, rr, fill) => { g.fillStyle = fill; for (let yy = -rr; yy <= rr; yy++) { const w = Math.floor(Math.sqrt(rr * rr - yy * yy + rr * .6)); g.fillRect(cx - w, cy + yy, w * 2 + 1, 1); } };
+  const m = r + 1;
+  disc(m + 1, m + 1, r, mix(.35, 0));                      // shade
+  disc(m, m, r, mix(0, 0));                                // body
+  if (r >= 3) disc(m - Math.round(r * .3), m - Math.round(r * .3), Math.max(1, Math.round(r * .5)), mix(.4, 1));   // light
+  if (r >= 5) { g.fillStyle = mix(.75, 1); g.fillRect(m - Math.round(r * .45), m - Math.round(r * .5), 2, 1); }      // highlight
+  _puffs.set(key, c); return c;
 }
 // small flag pictures (9 x 6 px) for the roofs: the country's flag, now and then a team's colours
 const _ambFlags = {};
@@ -283,7 +312,13 @@ function ambFlag(g, n) {
   return _ambFlags[key];
 }
 function ambDrawStands(ctx, g, proj) {
-  for (const q of AMB.smoke) { const p = proj(q.x, q.y), r = 3 + q.t * 4; ctx.globalAlpha = Math.max(0, .35 * (1 - q.t / q.life)); ctx.fillStyle = q.col; ctx.beginPath(); ctx.arc(Math.round(p[0]), Math.round(p[1] - q.z), r, 0, TAU); ctx.fill(); }
+  for (const q of AMB.smoke) {
+    if (q.em > 0 || !q.life) continue;
+    const u = q.t / q.life, p = proj(q.x, q.y), r = Math.min(10, Math.round(q.r0 + u * 7)), x = Math.round(p[0]), y = Math.round(p[1] - q.z);
+    const fade = u < .1 ? u / .1 : 1 - Math.pow((u - .1) / .9, 1.6);
+    ctx.globalAlpha = Math.max(0, .9 * fade * (1 - u * .6)); ctx.drawImage(smokePuff(q.col, r), x - r - 1, y - r - 1);   // the colour
+    ctx.globalAlpha = Math.max(0, .55 * fade * u); ctx.drawImage(smokePuff(0xd8d8dc, r), x - r - 1, y - r - 1);       // turning grey as it thins
+  }
   ctx.globalAlpha = 1;
   for (const q of AMB.conf) { const p = proj(q.x, q.y), x = Math.round(p[0]), y = Math.round(p[1] - q.z); ctx.fillStyle = q.col; if (Math.sin(q.ph) > 0) ctx.fillRect(x, y, 2, 2); else ctx.fillRect(x, y, 2, 1); }
   // flags on the roofs, blowing with the wind

@@ -182,6 +182,29 @@ function drsDraw(dt, f, proj) {
     ctx.lineTo(Math.round(p[0] - dx * 18 * k + nx * wob) + .5, Math.round(p[1] - dy * 18 * k + ny * wob) + .5); ctx.stroke();
   }
 }
+// the tow: while the car is in another car's wake, thin streams of air flow past it on both
+// sides, stronger the deeper in the wake (c.slip, 0..1). Not drawn while the DRS lines are on.
+const TOW = { k: 0, ph: 0 };
+function towDraw(dt, f, proj) {
+  TOW.k += ((f && !(f.drsK > .05) ? f.slip || 0 : 0) - TOW.k) * Math.min(1, dt * 6);
+  const k = TOW.k; if (k < .05) return;
+  const sp = Math.hypot(f.vx, f.vy); if (sp < 60) return;
+  TOW.ph += dt * sp * .02;
+  const ca = Math.cos(f.ang), sa = Math.sin(f.ang);
+  for (const side of [-1, 1]) for (let r = 0; r < 3; r++) {
+    const off = side * (11 + r * 5), seg = 7, n = 6, a = (.55 - r * .13) * k;
+    ctx.fillStyle = 'rgba(225,240,255,' + a.toFixed(3) + ')';
+    for (let q = 0; q < n; q++) {   // dashes running from the nose back past the rear wing
+      const t = ((q / n + TOW.ph * (1 + r * .2)) % 1), along = 26 - t * 64, wob = Math.sin(t * 9 + r * 2) * 1.2 * side;
+      const p = proj(f.x + ca * along - sa * (off + wob), f.y + sa * along + ca * (off + wob));
+      const p2 = proj(f.x + ca * (along - seg) - sa * (off + wob), f.y + sa * (along - seg) + ca * (off + wob));
+      const fade = Math.sin(t * Math.PI);   // appear at the front, vanish at the back
+      ctx.globalAlpha = fade; ctx.beginPath(); ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = 1;
+      ctx.moveTo(Math.round(p[0]) + .5, Math.round(p[1]) + .5); ctx.lineTo(Math.round(p2[0]) + .5, Math.round(p2[1]) + .5); ctx.stroke();
+    }
+  }
+  ctx.globalAlpha = 1;
+}
 // red at the edges of the screen when the car hits something: quick fade in, slower fade out
 const HIT = { tgt: 0, a: 0 };
 function hitFx(s) { HIT.tgt = Math.min(1, Math.max(HIT.tgt, .35 + s)); }
