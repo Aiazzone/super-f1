@@ -84,7 +84,9 @@ function simUpdate(c, dt, tr) {
     c.fuel = Math.max(0, c.fuel - burn); c.fuelUse += burn;
     c.tyre = Math.max(0, c.tyre - (f * TYRE_LAP + (c.slide || 0) * dt * .01 + ((c.brk || 0) > .6 && (c.vf || 0) > 140 ? dt * .5 : 0) + (c.surf >= 2 ? f * 6 : 0)));
   }
-  if (c.inPit && !c.pit && c.lap >= 1) {
+  // a pit stop starts only for a car that comes in through the entry, going the right way: one thrown
+  // into the lane from the exit side (a crash at the end of the straight) is not pulled back to its box
+  if (c.inPit && !c.pit && c.lap >= 1 && pitQ(tr, c.idx) < tr.pit.TE + 6 && Math.abs(angDiff(c.ang, tr.a[c.idx])) < 1.2) {
     const k = Math.max(0, TEAMS.indexOf(c.team));
     c.pit = { phase: 'in', t: 0, q: tr.pit.slots[k], dur: 0, add: 0 };
     if (c.player) toast(loc('sim.pitToast', { v: Math.round(PIT_V * (S.units ? .621 : 1)) + (S.units ? ' mph' : ' km/h') }));
@@ -171,7 +173,8 @@ function pitInput(c, tr, dt, pin) {
     const d = (P.q - q) * tr.sp;
     if (d < Math.min(42, p.gap * .6)) lane = BOXL;   // into the box lane only at the last moment: it is the exit of the box behind
     vt = Math.min(PIT_V, Math.sqrt(Math.max(0, 2 * 260 * (d - 1))));
-    if (d < 2.5 || (d < 8 && sp < 12) || d < -4) {
+    if (d < -24) P.phase = 'out';   // well past its box (came in sideways, spun): drive on through, no pull-back
+    else if (d < 2.5 || (d < 8 && sp < 12) || d < -4) {
       P.phase = 'stop'; P.t = 0; c.vx = c.vy = 0; P.f0 = c.fuel; P.fuelIn = 0; P.thrUp = false;
       P.add = G.sim ? Math.max(0, Math.min(100, lapsLeft(c) * fuelPerLap(c) * 1.15 + 5) - c.fuel) : 0;
       const ft = FUEL_FULL_T * P.add / 100; P.fuelT = ft; P.dur = Math.max(ft, TYRE_T) + .3;
@@ -181,15 +184,21 @@ function pitInput(c, tr, dt, pin) {
   }
   if (q >= 0 && q > p.L - p.TX && P.phase !== 'out') lane = -30;
   let j = (c.idx + 3 + Math.round(sp * .12 / tr.sp)) % N, W = wallAt(tr, j, p.s), off = p.s * (W + lane);
-  if (P.phase === 'out' && (q < 0 || q > p.L - p.TX - 8)) {
+  if (P.phase === 'out' && (q < 0 || q > p.L - p.TX)) {
     // merge back onto the track along the way out, looking further ahead, so the car follows the
-    // curve of the lane and joins at a shallow angle instead of turning in sharply
+    // curve of the lane and joins at a shallow angle instead of turning in sharply. Only once the
+    // lane opens: beside the pit wall the far look-ahead would cut the inside of a bend into it
     vt = 9999; j = (c.idx + 7 + Math.round(sp * .2 / tr.sp)) % N; W = wallAt(tr, j, p.s);
     const qj = pitQ(tr, j), u = qj < 0 ? 0 : pitTaper(p, qj), edge = tr.tw / 2 - 10;
     off = p.s * (edge + u * (W + FAST - edge));
   }
-  const tx = tr.x[j] + tr.nx[j] * off, ty = tr.y[j] + tr.ny[j] * off;
-  res.steer = clamp(angDiff(Math.atan2(ty - c.y, tx - c.x), c.ang) * 3, -1, 1);
+  if (vt === 9999) { const tx = tr.x[j] + tr.nx[j] * off, ty = tr.y[j] + tr.ny[j] * off; res.steer = clamp(angDiff(Math.atan2(ty - c.y, tx - c.x), c.ang) * 3, -1, 1); }
+  else {
+    // along the lane: follow its direction and correct the side offset. Aiming at a point ahead
+    // would cut the inside of a bend, into the pit wall when the lane is on the inside
+    const D = 14 + sp * .25, want = tr.a[(c.idx + 2) % N] + Math.atan2(off - c.lat, D);
+    res.steer = clamp(angDiff(want, c.ang) * 3, -1, 1);
+  }
   const vf = c.vx * Math.cos(c.ang) + c.vy * Math.sin(c.ang);
   res.thr = vf < vt - 2 ? 1 : 0; res.brk = vf > vt + 3 ? clamp((vf - vt) / 30, .3, 1) : 0;
   return res;

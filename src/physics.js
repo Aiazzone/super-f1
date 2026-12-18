@@ -54,6 +54,8 @@ function physics(c, inp, dt, tr) {
     const pen = inner - al, nx = tr.nx[i] * side, ny = tr.ny[i] * side;
     c.x += nx * pen; c.y += ny * pen; c.lat = side * inner;
     const vn = c.vx * nx + c.vy * ny; if (vn < 0) { c.vx -= nx * vn * 1.35; c.vy -= ny * vn * 1.35; c.vx *= .9; c.vy *= .9; }
+    // and turn the car along the wall, so a slow car nosed into it (leaving its box) is not pinned there
+    if (angDiff(c.ang, tr.a[i]) * side < 0) c.ang += angDiff(tr.a[i], c.ang) * .15;
   }
   if (al > lim) {
     const pen = al - lim, nx = tr.nx[i] * side, ny = tr.ny[i] * side;
@@ -70,7 +72,7 @@ function collide(cars) {
   const R = 7.2;
   for (let a = 0; a < cars.length; a++) for (let b = a + 1; b < cars.length; b++) {
     const A = cars[a], B = cars[b];
-    if ((A.inPit || A.pit) && (B.inPit || B.pit)) continue;   // no contact inside the pit lane: nobody gets stuck behind a stopped car
+    if ((A.inPit || A.pit || (A.wantPit && pitQ(G.tr, A.idx) >= 0)) && (B.inPit || B.pit || (B.wantPit && pitQ(G.tr, B.idx) >= 0))) continue;   // no contact between cars in (or turning into) the pit lane: nobody gets stuck behind a stopped car
     if (Math.abs(A.x - B.x) > 40 || Math.abs(A.y - B.y) > 40) continue;
     // share of the push each car takes: between a human and an AI car, the AI takes most of it
     const hA = !!(A.player || A.remote), hB = !!(B.player || B.remote), wA = hA === hB ? 1 : hA ? .25 : 1.75, wB = 2 - wA;
